@@ -301,10 +301,11 @@ interface Troop {
 interface EventStaff {
     id?: string
     event_id?: string
-    profile_id: string
+    profile_id?: string | null
+    member_id?: string | null
     event_role: string
     attendance_status?: string
-    profiles?: { full_name: string }
+    profiles?: { full_name: string } | null
 }
 
 interface EventParticipant {
@@ -411,6 +412,44 @@ interface EventItem {
     event_documents?: EventDocument[]
 }
 
+export interface EventDutyItem {
+    id: string
+    event_id: string
+    group_name: string
+    item_name: string
+    member_id: string | null
+    sort_order: number
+}
+
+const DUTY_PRESETS: Record<string, { label: string; items: string[] }> = {
+    kawkabe: {
+        label: 'Kawkabe / Flags (كوكبة الأعلام)',
+        items: [
+            'Lebnene (اللبناني)',
+            'Jam3iyee (الجمعية)',
+            'Hay2a Idariyee (Abyad) #1',
+            'Hay2a Idariyee (Abyad) #2',
+            'Moufawadiye (Mauve) #1',
+            'Moufawadiye (Mauve) #2',
+            'Foj (الفوج)',
+            'Jaramiz / Zaharat (Jaune) #1',
+            'Jaramiz / Zaharat (Jaune) #2',
+            'Kechefe / Mourchidet (Vert) #1',
+            'Kechefe / Mourchidet (Vert) #2',
+            'Jouwele / Mounjidet (Rouge) #1',
+            'Jouwele / Mounjidet (Rouge) #2',
+        ],
+    },
+    khedmet_eddes: {
+        label: 'Khedmet Eddes (خدمة القدّاس)',
+        items: ['Salib (الصليب)', 'Mabkhara (المبخرة)', 'Bakhhour (البخور)', 'Salem / Readings', 'Sham3a #1', 'Sham3a #2', 'Offerings'],
+    },
+    chorale: {
+        label: 'Chorale (الكورال)',
+        items: ['Choir Lead', 'Guitar / Instrument', 'Singer #1', 'Singer #2', 'Singer #3'],
+    },
+}
+
 interface Props {
     event: EventItem
     troops: Troop[]
@@ -422,6 +461,7 @@ interface Props {
     initialGroupPantry?: any[]
     initialShoppingList?: EventShoppingListItem[]
     initialPantryRequests?: EventPantryRequest[]
+    initialDuties?: EventDutyItem[]
     currentRole: string
     roles?: string[]
     patrolRole?: string | null
@@ -431,8 +471,8 @@ interface Props {
     userName: string
 }
 const BASE_STAFF_ROLES = [
-    { key: 'ka2ed_mouskhayyam', campLabel: 'Camp Leader (قائد المخيِّم)', actLabel: 'Activity Leader (قائد النشاط)' },
-    { key: 'mousa3ed_ka2ed_mouskhayyam', campLabel: 'Assistant Leader (مساعد قائد المخيِّم)', actLabel: 'Assistant Leader (مساعد قائد النشاط)' },
+    { key: 'ka2ed_mouskhayyam', campLabel: 'Ka2ed Moukhayyam (قائد المخيِّم)', actLabel: 'Ka2ed Nachat (قائد النشاط)' },
+    { key: 'mousa3ed_ka2ed_mouskhayyam', campLabel: 'Mousa3ed Ka2ed Moukhayyam (مساعد قائد المخيِّم)', actLabel: 'Mousa3ed Ka2ed Nachat (مساعد قائد النشاط)' },
     { key: 'amin_serr_mouskhayyam', campLabel: 'Secretary (أمين سرّ المخيِّم)', actLabel: 'Secretary (أمين سرّ النشاط)' },
     { key: 'amin_sandou2_mouskhayyam', campLabel: 'Treasurer (أمين صندوق المخيِّم)', actLabel: 'Treasurer (أمين صندوق النشاط)' },
     { key: 'amin_tejhizet', campLabel: 'Logistics & Equipment (أمين تجهيزات)', actLabel: 'Logistics & Equipment (أمين تجهيزات)' },
@@ -468,6 +508,7 @@ export default function EventWorkspace({
     initialGroupPantry = [],
     initialShoppingList = [],
     initialPantryRequests = [],
+    initialDuties = [],
     currentRole,
     roles,
     patrolRole,
@@ -747,6 +788,7 @@ export default function EventWorkspace({
 
     const isEventLeader = userAssignedRoles.includes('ka2ed_mouskhayyam') || userAssignedRoles.includes('mousa3ed_ka2ed_mouskhayyam')
     const canEditEvent = isGroupLeader || isEventLeader
+    const canManageEventRoles = canEditEvent || isGroupAdmin
     const isCampLeader = canEditEvent
 
     const hasSecretaryStaffRole = userAssignedRoles.some((r) => r === 'amin_serr_mouskhayyam' || r === 'amin_serr')
@@ -766,7 +808,7 @@ export default function EventWorkspace({
 
     // Determine allowed tabs for current user
     const availableTabs = useMemo(() => {
-        const tabs: Array<{ key: 'hierarchy' | 'roster' | 'treasury' | 'equipment' | 'provisions' | 'documents'; label: string; icon: string }> = []
+        const tabs: Array<{ key: 'hierarchy' | 'duties' | 'roster' | 'treasury' | 'equipment' | 'provisions' | 'documents'; label: string; icon: string }> = []
 
         // Prioritize the user's specific staff duty tab if assigned
         if (isCampSecretary) {
@@ -790,6 +832,7 @@ export default function EventWorkspace({
         }
 
         tabs.push({ key: 'hierarchy', label: 'Staff Hierarchy', icon: '📋' })
+        tabs.push({ key: 'duties', label: 'Mahemm / Duties', icon: '⚜️' })
         tabs.push({ key: 'documents', label: 'Documents Repository', icon: '📁' })
         return tabs
     }, [isCampLeader, isCampSecretary, isCampTreasurer, canAccessEquipment, canAccessProvisions])
@@ -802,7 +845,143 @@ export default function EventWorkspace({
         return availableTabs[0]?.key || 'hierarchy'
     }, [isCampSecretary, isCampTreasurer, canAccessEquipment, canAccessProvisions, isCampLeader, availableTabs])
 
-    const [activeTab, setActiveTab] = useState<'hierarchy' | 'roster' | 'treasury' | 'equipment' | 'provisions' | 'documents'>(initialDefaultTab)
+    const [activeTab, setActiveTab] = useState<'hierarchy' | 'duties' | 'roster' | 'treasury' | 'equipment' | 'provisions' | 'documents'>(initialDefaultTab)
+
+    // ── Dynamic Event Duties / Mahemm (Kawkabe, Khedmet Eddes, Chorale, etc.) ──
+    const [dutiesList, setDutiesList] = useState<EventDutyItem[]>(initialDuties)
+    const [showAddDutyGroup, setShowAddDutyGroup] = useState(initialDuties.length === 0)
+    const [newDutyGroupTitle, setNewDutyGroupTitle] = useState('')
+    const [newDutyItemInputs, setNewDutyItemInputs] = useState<Record<string, string>>({})
+    const [assigningDutyItem, setAssigningDutyItem] = useState<EventDutyItem | null>(null)
+    const [dutyYouthSearch, setDutyYouthSearch] = useState('')
+    const [isSavingDuty, setIsSavingDuty] = useState(false)
+
+    const dutiesGrouped = useMemo(() => {
+        const map = new Map<string, EventDutyItem[]>()
+        for (const d of dutiesList) {
+            if (!map.has(d.group_name)) map.set(d.group_name, [])
+            map.get(d.group_name)!.push(d)
+        }
+        return Array.from(map.entries())
+    }, [dutiesList])
+
+    const handleAddDutyPreset = async (presetKey: keyof typeof DUTY_PRESETS) => {
+        const preset = DUTY_PRESETS[presetKey]
+        if (!preset) return
+        setIsSavingDuty(true)
+        try {
+            const inserts = preset.items.map((itemName, idx) => ({
+                event_id: eventItem.id,
+                group_name: preset.label,
+                item_name: itemName,
+                member_id: null,
+                sort_order: idx,
+            }))
+            const { data, error } = await supabase
+                .from('event_duty_assignments')
+                .insert(inserts)
+                .select()
+            if (error) throw error
+            if (data) setDutiesList((prev) => [...prev, ...data])
+            showStatus(`Added "${preset.label}"! Tap any item to assign a youth scout.`, 'success')
+        } catch (err: any) {
+            showStatus(err?.message || 'Failed to add duty group.', 'error')
+        } finally {
+            setIsSavingDuty(false)
+        }
+    }
+
+    const handleAddCustomDutyGroup = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const groupNameTrimmed = newDutyGroupTitle.trim()
+        if (!groupNameTrimmed) return
+        setIsSavingDuty(true)
+        try {
+            const { data, error } = await supabase
+                .from('event_duty_assignments')
+                .insert({
+                    event_id: eventItem.id,
+                    group_name: groupNameTrimmed,
+                    item_name: 'Item #1',
+                    member_id: null,
+                    sort_order: 0,
+                })
+                .select()
+                .single()
+            if (error) throw error
+            if (data) setDutiesList((prev) => [...prev, data])
+            setNewDutyGroupTitle('')
+            showStatus(`Created "${groupNameTrimmed}" group!`, 'success')
+        } catch (err: any) {
+            showStatus(err?.message || 'Failed to create duty group.', 'error')
+        } finally {
+            setIsSavingDuty(false)
+        }
+    }
+
+    const handleAddDutyItem = async (groupName: string) => {
+        const itemName = (newDutyItemInputs[groupName] || '').trim()
+        if (!itemName) return
+        setIsSavingDuty(true)
+        try {
+            const currentCount = dutiesList.filter((d) => d.group_name === groupName).length
+            const { data, error } = await supabase
+                .from('event_duty_assignments')
+                .insert({
+                    event_id: eventItem.id,
+                    group_name: groupName,
+                    item_name: itemName,
+                    member_id: null,
+                    sort_order: currentCount,
+                })
+                .select()
+                .single()
+            if (error) throw error
+            if (data) setDutiesList((prev) => [...prev, data])
+            setNewDutyItemInputs((prev) => ({ ...prev, [groupName]: '' }))
+        } catch (err: any) {
+            showStatus(err?.message || 'Failed to add item.', 'error')
+        } finally {
+            setIsSavingDuty(false)
+        }
+    }
+
+    const handleAssignDutyMember = async (dutyId: string, memberId: string | null) => {
+        setIsSavingDuty(true)
+        try {
+            const { error } = await supabase
+                .from('event_duty_assignments')
+                .update({ member_id: memberId })
+                .eq('id', dutyId)
+            if (error) throw error
+            setDutiesList((prev) => prev.map((d) => (d.id === dutyId ? { ...d, member_id: memberId } : d)))
+            setAssigningDutyItem(null)
+            setDutyYouthSearch('')
+        } catch (err: any) {
+            showStatus(err?.message || 'Failed to assign scout.', 'error')
+        } finally {
+            setIsSavingDuty(false)
+        }
+    }
+
+    const handleDeleteDutyItem = async (dutyId: string) => {
+        const { error } = await supabase.from('event_duty_assignments').delete().eq('id', dutyId)
+        if (!error) {
+            setDutiesList((prev) => prev.filter((d) => d.id !== dutyId))
+        }
+    }
+
+    const handleDeleteDutyGroup = async (groupName: string) => {
+        if (!confirm(`Delete the entire "${groupName}" duty group?`)) return
+        const { error } = await supabase
+            .from('event_duty_assignments')
+            .delete()
+            .eq('event_id', eventItem.id)
+            .eq('group_name', groupName)
+        if (!error) {
+            setDutiesList((prev) => prev.filter((d) => d.group_name !== groupName))
+        }
+    }
 
     // ── Calculated Camp Days & Headcount ─────────────────────────────────────────
     const totalCampDays = useMemo(() => {
@@ -850,45 +1029,122 @@ export default function EventWorkspace({
     const [transactionType, setTransactionType] = useState<'expense' | 'income'>('expense')
     const [paymentMethod, setPaymentMethod] = useState<string>('cash')
 
-    // Single Role Editing State
+    // Event Role & Multi-Assignee State (Leaders + Youth + Custom Roles)
+    const [customRoles, setCustomRoles] = useState<string[]>([])
+    const [newCustomRoleName, setNewCustomRoleName] = useState('')
+    const [isAddRoleOpen, setIsAddRoleOpen] = useState(false)
     const [singleEditingRoleKey, setSingleEditingRoleKey] = useState<string | null>(null)
-    const [singleSelectedProfileId, setSingleSelectedProfileId] = useState<string>('')
+    const [singleSelectedAssignees, setSingleSelectedAssignees] = useState<Array<{ type: 'leader' | 'youth'; id: string }>>([])
+    const [staffPickerSearch, setStaffPickerSearch] = useState('')
+    const [staffPickerTab, setStaffPickerTab] = useState<'all' | 'leader' | 'youth'>('all')
+
+    const allEventRoles = useMemo(() => {
+        const baseKeys = new Set(BASE_STAFF_ROLES.map((r) => r.key))
+        const extraKeys = new Set<string>(customRoles)
+        for (const s of eventItem.event_staff || []) {
+            if (s.event_role && !baseKeys.has(s.event_role)) {
+                extraKeys.add(s.event_role)
+            }
+        }
+        return [
+            ...BASE_STAFF_ROLES.map((r) => ({ key: r.key, isCustom: false })),
+            ...Array.from(extraKeys).map((k) => ({ key: k, isCustom: true })),
+        ]
+    }, [eventItem.event_staff, customRoles])
+
+    const getStaffDisplayName = (s: EventStaff): string => {
+        if (s.profiles?.full_name) return s.profiles.full_name
+        if (s.profile_id) {
+            const leader = leadersList.find((l) => l.id === s.profile_id)
+            if (leader) return leader.fullName
+        }
+        if (s.member_id) {
+            const member = allMembers.find((m) => m.id === s.member_id)
+            if (member) return `${member.first_name} ${member.last_name}`
+        }
+        return 'Assigned Person'
+    }
+
+    const openRoleAssignModal = (roleKey: string) => {
+        const current = (eventItem.event_staff || [])
+            .filter((s) => s.event_role === roleKey)
+            .map((s) =>
+                s.member_id
+                    ? { type: 'youth' as const, id: s.member_id }
+                    : { type: 'leader' as const, id: s.profile_id || '' }
+            )
+            .filter((x) => Boolean(x.id))
+        setSingleSelectedAssignees(current)
+        setStaffPickerSearch('')
+        setStaffPickerTab('all')
+        setSingleEditingRoleKey(roleKey)
+    }
+
+    const handleCreateCustomRole = (rawName: string) => {
+        const clean = rawName.trim()
+        if (!clean) return
+        if (!customRoles.includes(clean) && !BASE_STAFF_ROLES.some((r) => r.key === clean)) {
+            setCustomRoles((prev) => [...prev, clean])
+        }
+        setNewCustomRoleName('')
+        setIsAddRoleOpen(false)
+        openRoleAssignModal(clean)
+    }
 
     const handleSaveSingleRole = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!singleEditingRoleKey) return
         setLoading(true)
+        try {
+            const { error: delErr } = await supabase
+                .from('event_staff')
+                .delete()
+                .eq('event_id', eventItem.id)
+                .eq('event_role', singleEditingRoleKey)
 
-        // Delete existing staff row for this single role
-        await supabase
-            .from('event_staff')
-            .delete()
-            .eq('event_id', eventItem.id)
-            .eq('event_role', singleEditingRoleKey)
+            if (delErr) throw delErr
 
-        // Insert new staff assignment if leader selected
-        if (singleSelectedProfileId) {
-            await supabase.from('event_staff').insert({
-                event_id: eventItem.id,
-                profile_id: singleSelectedProfileId,
-                event_role: singleEditingRoleKey,
-                attendance_status: 'present',
-            })
+            if (singleSelectedAssignees.length > 0) {
+                const inserts = singleSelectedAssignees.map((a) => ({
+                    event_id: eventItem.id,
+                    profile_id: a.type === 'leader' ? a.id : null,
+                    member_id: a.type === 'youth' ? a.id : null,
+                    event_role: singleEditingRoleKey,
+                    attendance_status: 'present',
+                }))
+                const { error: insErr } = await supabase.from('event_staff').insert(inserts)
+                if (insErr) throw insErr
+
+                const roleTitle = getRoleLabel(singleEditingRoleKey, eventItem.event_type)
+                for (const a of singleSelectedAssignees) {
+                    if (a.type === 'leader') {
+                        triggerNotification(a.id, {
+                            title: `Assigned to Event Role: ${eventItem.title}`,
+                            message: `You have been assigned as "${roleTitle}" for "${eventItem.title}".`,
+                            actionUrl: `/group/dashboard/events/${eventItem.id}`,
+                            category: 'events',
+                        })
+                    }
+                }
+            }
+
+            const { data: updatedStaff, error: fetchErr } = await supabase
+                .from('event_staff')
+                .select('*, profiles(full_name)')
+                .eq('event_id', eventItem.id)
+
+            if (fetchErr) throw fetchErr
+            if (updatedStaff) {
+                setEventItem((prev) => ({ ...prev, event_staff: updatedStaff }))
+            }
+
+            setSingleEditingRoleKey(null)
+            showStatus('Role assignments updated successfully!', 'success')
+        } catch (err: any) {
+            showStatus(err?.message || 'Failed to update role assignments.', 'error')
+        } finally {
+            setLoading(false)
         }
-
-        // Refresh staff
-        const { data: updatedStaff } = await supabase
-            .from('event_staff')
-            .select('*, profiles(full_name)')
-            .eq('event_id', eventItem.id)
-
-        if (updatedStaff) {
-            setEventItem((prev) => ({ ...prev, event_staff: updatedStaff }))
-        }
-
-        setLoading(false)
-        setSingleEditingRoleKey(null)
-        showStatus('Role updated successfully!', 'success')
     }
 
     // ── Edit Event Details Controls ───────────────────────────────────────────
@@ -963,7 +1219,7 @@ export default function EventWorkspace({
     const openEditHierarchyModal = () => {
         const initialMap: Record<string, string> = {}
         for (const s of eventItem.event_staff || []) {
-            initialMap[s.event_role] = s.profile_id
+            if (s.profile_id) initialMap[s.event_role] = s.profile_id
         }
         setHierarchyAssignments(initialMap)
         setIsEditHierarchyModalOpen(true)
@@ -2166,48 +2422,122 @@ export default function EventWorkspace({
             {/* ── TAB 1: STAFF HIERARCHY ───────────────────────────────────────────── */}
             {activeTab === 'hierarchy' && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-6 shadow-sm space-y-3.5 sm:space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                         <div>
-                            <h3 className="text-lg font-bold text-slate-900">
+                            <h3 className="text-base sm:text-lg font-bold text-slate-900">
                                 Event Staff Hierarchy ({eventItem.event_type === 'camp' ? 'هيكلية المخيّم' : 'هيكلية النشاط'})
                             </h3>
-                            <p className="text-xs text-slate-500">Official leaders assigned to perform camp/event management duties.</p>
+                            <p className="text-xs text-slate-500">Assign one or multiple leaders or youth scouts to any role.</p>
                         </div>
-                        {canEditEvent && (
-                            <button
-                                onClick={openEditHierarchyModal}
-                                className="inline-flex items-center gap-1.5 bg-teal-800 hover:bg-teal-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow transition-colors shrink-0"
-                            >
-                                <Edit className="h-4 w-4" />
-                                Edit All Roles
-                            </button>
+                        {canManageEventRoles && (
+                            <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsAddRoleOpen((v) => !v)}
+                                    className="inline-flex items-center gap-1.5 bg-teal-800 hover:bg-teal-700 active:scale-95 text-white text-xs font-bold px-3.5 min-h-[38px] rounded-xl shadow transition-all cursor-pointer"
+                                >
+                                    <Plus className="h-4 w-4" />
+                                    <span>Add Role</span>
+                                </button>
+                            </div>
                         )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {BASE_STAFF_ROLES.map((r) => {
+                    {/* Add Custom Role Drawer */}
+                    {canManageEventRoles && isAddRoleOpen && (
+                        <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-2xl space-y-2.5">
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="text"
+                                    placeholder="Role name (e.g. Mas2oul Toswir, First Aid…)"
+                                    value={newCustomRoleName}
+                                    onChange={(e) => setNewCustomRoleName(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault()
+                                            handleCreateCustomRole(newCustomRoleName)
+                                        }
+                                    }}
+                                    className="flex-1 min-w-0 h-10 px-3 text-sm font-semibold rounded-xl border border-teal-300 bg-white focus:outline-none focus:border-teal-700"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => handleCreateCustomRole(newCustomRoleName)}
+                                    disabled={!newCustomRoleName.trim()}
+                                    className="min-h-[40px] px-4 rounded-xl bg-teal-800 hover:bg-teal-700 text-white text-xs font-bold disabled:opacity-50 shrink-0"
+                                >
+                                    Add & Assign
+                                </button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[11px] font-bold text-teal-900">Quick add:</span>
+                                {['Mas2oul Toswir (مسؤول التصوير)', 'First Aid (إسعافات أولية)', 'Transport (نقل)', 'Security (أمن وحراسة)'].map((preset) => (
+                                    <button
+                                        key={preset}
+                                        type="button"
+                                        onClick={() => handleCreateCustomRole(preset)}
+                                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-teal-100 border border-teal-200 text-[11px] font-bold text-teal-900 transition-colors"
+                                    >
+                                        + {preset}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {allEventRoles.map((r) => {
                             const label = getRoleLabel(r.key, eventItem.event_type)
-                            const assigned = (eventItem.event_staff || []).find((s) => s.event_role === r.key)
+                            const assignedList = (eventItem.event_staff || []).filter((s) => s.event_role === r.key)
                             return (
-                                <div key={r.key} className={`rounded-xl p-4 flex flex-col justify-between border ${assigned ? 'bg-slate-50 border-slate-200' : 'bg-slate-50/50 border-slate-150 opacity-75'}`}>
+                                <div
+                                    key={r.key}
+                                    className={`rounded-2xl p-3.5 flex flex-col justify-between border ${
+                                        assignedList.length > 0 ? 'bg-slate-50 border-slate-200' : 'bg-slate-50/50 border-slate-150 opacity-80'
+                                    }`}
+                                >
                                     <div className="flex justify-between items-start gap-2">
-                                        <span className="text-[11px] font-bold text-teal-800 uppercase tracking-wider">{label}</span>
-                                        {canEditEvent && (
+                                        <div className="min-w-0">
+                                            <span className="text-xs font-extrabold text-teal-800 uppercase tracking-wider break-words">
+                                                {label}
+                                            </span>
+                                            {r.isCustom && (
+                                                <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                                                    Custom
+                                                </span>
+                                            )}
+                                        </div>
+                                        {canManageEventRoles && (
                                             <button
-                                                onClick={() => {
-                                                    setSingleSelectedProfileId(assigned?.profile_id || '')
-                                                    setSingleEditingRoleKey(r.key)
-                                                }}
-                                                className="p-1 text-slate-400 hover:text-teal-700 rounded transition-colors"
-                                                title="Edit this role"
+                                                type="button"
+                                                onClick={() => openRoleAssignModal(r.key)}
+                                                className="w-8 h-8 flex items-center justify-center rounded-xl text-slate-500 hover:text-teal-800 hover:bg-teal-50 active:scale-95 transition-colors shrink-0"
+                                                title="Assign people to this role"
                                             >
-                                                <Edit className="h-3.5 w-3.5" />
+                                                <Edit className="h-4 w-4" />
                                             </button>
                                         )}
                                     </div>
-                                    <p className="text-sm font-bold text-slate-900 mt-2">
-                                        {assigned?.profiles?.full_name || <span className="text-slate-400 italic text-xs font-normal">Unassigned</span>}
-                                    </p>
+
+                                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                        {assignedList.length === 0 ? (
+                                            <span className="text-slate-400 italic text-xs">Unassigned</span>
+                                        ) : (
+                                            assignedList.map((s) => (
+                                                <span
+                                                    key={s.id || `${s.profile_id || s.member_id}-${s.event_role}`}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 shadow-2xs"
+                                                >
+                                                    <span>{getStaffDisplayName(s)}</span>
+                                                    {s.member_id && (
+                                                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-teal-50 text-teal-800">
+                                                            Youth
+                                                        </span>
+                                                    )}
+                                                </span>
+                                            ))
+                                        )}
+                                    </div>
                                 </div>
                             )
                         })}
@@ -2293,74 +2623,189 @@ export default function EventWorkspace({
                 </div>
             )}
 
-            {/* ── EDIT 1 SINGLE ROLE MODAL ────────────────────────────────────── */}
+            {/* ── MULTI-PERSON ROLE ASSIGNMENT MODAL (LEADERS + YOUTH) ───────────── */}
             {singleEditingRoleKey && (
-                <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4 shadow-xl">
-                        <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-                            <div>
-                                <h3 className="text-lg font-bold text-slate-900">
-                                    Assign {getRoleLabel(singleEditingRoleKey, eventItem.event_type)}
+                <div data-modal="true" className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+                    <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+                        <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2.5 sm:hidden shrink-0" />
+                        <div className="flex justify-between items-center border-b border-slate-100 px-4 py-3 sm:px-5 shrink-0">
+                            <div className="min-w-0">
+                                <h3 className="text-base font-black text-slate-900 truncate">
+                                    Assign: {getRoleLabel(singleEditingRoleKey, eventItem.event_type)}
                                 </h3>
-                                <p className="text-xs text-slate-500">Select a leader or scout member for this role.</p>
+                                <p className="text-xs text-slate-500">
+                                    Tap multiple leaders or youth scouts ({singleSelectedAssignees.length} selected)
+                                </p>
                             </div>
-                            <button onClick={() => setSingleEditingRoleKey(null)} className="text-slate-400 hover:text-slate-600">
+                            <button
+                                type="button"
+                                onClick={() => setSingleEditingRoleKey(null)}
+                                className="w-9 h-9 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"
+                            >
                                 <X className="h-5 w-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSaveSingleRole} className="space-y-4 text-xs">
-                            <div>
-                                <label className="block font-bold text-slate-700 mb-1">Assigned Person</label>
-                                <select
-                                    value={singleSelectedProfileId}
-                                    onChange={(e) => setSingleSelectedProfileId(e.target.value)}
-                                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none"
-                                >
-                                    <option value="">-- Unassigned --</option>
-                                    {leadersList.map((l) => (
-                                        <option key={l.id} value={l.id}>{l.fullName}</option>
-                                    ))}
-                                </select>
+                        <form onSubmit={handleSaveSingleRole} className="flex-1 flex flex-col min-h-0">
+                            <div className="p-4 sm:p-5 space-y-3 flex-1 overflow-y-auto">
+                                {/* Selected chips */}
+                                {singleSelectedAssignees.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5 pb-2 border-b border-slate-100">
+                                        {singleSelectedAssignees.map((a) => {
+                                            const name =
+                                                a.type === 'leader'
+                                                    ? leadersList.find((l) => l.id === a.id)?.fullName || 'Leader'
+                                                    : (() => {
+                                                          const m = allMembers.find((x) => x.id === a.id)
+                                                          return m ? `${m.first_name} ${m.last_name}` : 'Scout'
+                                                      })()
+                                            return (
+                                                <button
+                                                    key={`${a.type}-${a.id}`}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setSingleSelectedAssignees((prev) =>
+                                                            prev.filter((p) => !(p.type === a.type && p.id === a.id))
+                                                        )
+                                                    }
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-teal-800 text-white text-xs font-bold active:scale-95"
+                                                >
+                                                    <span>{name}</span>
+                                                    {a.type === 'youth' && (
+                                                        <span className="text-[10px] bg-teal-700 px-1.5 rounded">Youth</span>
+                                                    )}
+                                                    <X className="h-3 w-3 opacity-80" />
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+
+                                {/* Search & Filter */}
+                                <div className="space-y-2">
+                                    <div className="relative">
+                                        <Search className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+                                        <input
+                                            type="text"
+                                            placeholder="Search leader or youth scout…"
+                                            value={staffPickerSearch}
+                                            onChange={(e) => setStaffPickerSearch(e.target.value)}
+                                            className="w-full h-10 pl-9 pr-3 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-teal-700 focus:outline-none"
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                                        {(
+                                            [
+                                                { id: 'all', label: 'All' },
+                                                { id: 'leader', label: `Leaders (${leadersList.length})` },
+                                                { id: 'youth', label: `Youth (${allMembers.length})` },
+                                            ] as const
+                                        ).map((tab) => (
+                                            <button
+                                                key={tab.id}
+                                                type="button"
+                                                onClick={() => setStaffPickerTab(tab.id)}
+                                                className={`min-h-[34px] rounded-lg text-xs font-bold transition-all ${
+                                                    staffPickerTab === tab.id
+                                                        ? 'bg-white text-teal-900 shadow-2xs'
+                                                        : 'text-slate-600'
+                                                }`}
+                                            >
+                                                {tab.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Combined Picker List */}
+                                <div className="space-y-1.5 max-h-[38vh] overflow-y-auto pr-0.5">
+                                    {(() => {
+                                        const q = staffPickerSearch.trim().toLowerCase()
+                                        const people: Array<{ type: 'leader' | 'youth'; id: string; name: string; sub: string }> = [
+                                            ...(staffPickerTab === 'all' || staffPickerTab === 'leader'
+                                                ? leadersList.map((l) => ({
+                                                      type: 'leader' as const,
+                                                      id: l.id,
+                                                      name: l.fullName,
+                                                      sub: l.rank || 'Leader',
+                                                  }))
+                                                : []),
+                                            ...(staffPickerTab === 'all' || staffPickerTab === 'youth'
+                                                ? allMembers.map((m) => ({
+                                                      type: 'youth' as const,
+                                                      id: m.id,
+                                                      name: `${m.first_name} ${m.last_name}`,
+                                                      sub: m.current_rank || 'Youth Scout',
+                                                  }))
+                                                : []),
+                                        ].filter((p) => !q || p.name.toLowerCase().includes(q) || p.sub.toLowerCase().includes(q))
+
+                                        if (people.length === 0) {
+                                            return (
+                                                <p className="text-center text-xs text-slate-400 py-6">
+                                                    No matching leaders or youth found.
+                                                </p>
+                                            )
+                                        }
+
+                                        return people.map((p) => {
+                                            const checked = singleSelectedAssignees.some(
+                                                (a) => a.type === p.type && a.id === p.id
+                                            )
+                                            return (
+                                                <button
+                                                    key={`${p.type}-${p.id}`}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setSingleSelectedAssignees((prev) =>
+                                                            checked
+                                                                ? prev.filter((a) => !(a.type === p.type && a.id === p.id))
+                                                                : [...prev, { type: p.type, id: p.id }]
+                                                        )
+                                                    }
+                                                    className={`w-full text-left px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all active:scale-[0.99] ${
+                                                        checked
+                                                            ? 'border-teal-600 bg-teal-50/70'
+                                                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                                                    }`}
+                                                >
+                                                    <div className="min-w-0">
+                                                        <div className="text-sm font-bold text-slate-900 truncate">{p.name}</div>
+                                                        <div className="text-[11px] text-slate-500">
+                                                            {p.type === 'leader' ? 'Leader' : 'Youth'} • {p.sub}
+                                                        </div>
+                                                    </div>
+                                                    <div
+                                                        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                                                            checked
+                                                                ? 'bg-teal-800 border-teal-800 text-white'
+                                                                : 'border-slate-300 bg-white'
+                                                        }`}
+                                                    >
+                                                        {checked && <Check className="h-3.5 w-3.5" />}
+                                                    </div>
+                                                </button>
+                                            )
+                                        })
+                                    })()}
+                                </div>
                             </div>
 
-                            <div className="p-3 bg-teal-50 border border-teal-100 rounded-xl space-y-1.5">
-                                <p className="font-bold text-teal-900">Assign a Scout Member?</p>
-                                <p className="text-[11px] text-teal-800 leading-tight">
-                                    If this role is held by a scout, create their login account so they can perform their duties.
-                                </p>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setProvisionTargetRole(singleEditingRoleKey)
-                                        setProvisionMemberId('')
-                                        setProvisionEmail('')
-                                        setProvisionPassword('')
-                                        setProvisionSuccessData(null)
-                                        setIsProvisionMemberModalOpen(true)
-                                    }}
-                                    className="mt-1 w-full py-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-                                >
-                                    <UserPlus className="h-3.5 w-3.5" />
-                                    <span>Provision Login for Member</span>
-                                </button>
-                            </div>
-
-                            <div className="pt-3 border-t border-slate-100 flex gap-3">
+                            <div className="px-4 py-3 sm:px-5 border-t border-slate-100 bg-white pb-[max(env(safe-area-inset-bottom),0.75rem)] flex gap-2.5 shrink-0">
                                 <button
                                     type="button"
                                     onClick={() => setSingleEditingRoleKey(null)}
-                                    className="flex-1 py-2 border border-slate-300 rounded-xl text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+                                    className="flex-1 min-h-[44px] py-2 border border-slate-300 rounded-xl text-slate-700 text-sm font-semibold hover:bg-slate-50 active:scale-95 transition-all"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="flex-1 py-2 bg-teal-800 hover:bg-teal-700 text-white font-bold rounded-xl text-xs shadow transition-colors disabled:bg-slate-300 flex items-center justify-center gap-1.5"
+                                    className="flex-[2] min-h-[44px] py-2 bg-teal-800 hover:bg-teal-700 active:scale-95 text-white font-bold rounded-xl text-sm shadow transition-all disabled:bg-slate-300 flex items-center justify-center gap-1.5"
                                 >
-                                    {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                                    <span>{loading ? 'Saving…' : 'Save Role'}</span>
+                                    {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                                    <span>{loading ? 'Saving…' : 'Save Assignments'}</span>
                                 </button>
                             </div>
                         </form>
@@ -2531,6 +2976,303 @@ export default function EventWorkspace({
             )}
 
             {/* ── TAB 2: SCOUT ROSTER & CONSENT ───────────────────────────────────── */}
+            {/* ── TAB: MAHEMM / YOUTH DUTIES (MINIMAL VIEW) ─── */}
+            {activeTab === 'duties' && (
+                <div className="space-y-3">
+                    {/* Minimal Header */}
+                    <div className="bg-white border border-slate-200 rounded-2xl px-3.5 py-3 shadow-2xs flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                            <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
+                                Mahemm & Duties (المهام)
+                            </h3>
+                            <p className="text-[11px] text-slate-500 truncate">
+                                {dutiesGrouped.length} {dutiesGrouped.length === 1 ? 'group' : 'groups'} • Tap any item to assign a scout
+                            </p>
+                        </div>
+                        {canManageEventRoles && (
+                            <button
+                                type="button"
+                                onClick={() => setShowAddDutyGroup((v) => !v)}
+                                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-teal-800 hover:bg-teal-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                            >
+                                <Plus className="h-3.5 w-3.5" />
+                                <span>Add Group</span>
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Collapsible Preset & Custom Group Creator */}
+                    {canManageEventRoles && showAddDutyGroup && (
+                        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs space-y-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">
+                                    Templates:
+                                </span>
+                                {(
+                                    [
+                                        { key: 'kawkabe', label: '+ Kawkabe (Flags)' },
+                                        { key: 'khedmet_eddes', label: '+ Khedmet Eddes' },
+                                        { key: 'chorale', label: '+ Chorale' },
+                                    ] as const
+                                ).map((t) => (
+                                    <button
+                                        key={t.key}
+                                        type="button"
+                                        disabled={isSavingDuty}
+                                        onClick={() => {
+                                            handleAddDutyPreset(t.key)
+                                            setShowAddDutyGroup(false)
+                                        }}
+                                        className="min-h-[34px] px-3 py-1 rounded-xl bg-slate-100 hover:bg-teal-50 hover:text-teal-900 border border-slate-200 text-slate-800 text-xs font-bold transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {t.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <form
+                                onSubmit={(e) => {
+                                    handleAddCustomDutyGroup(e)
+                                    setShowAddDutyGroup(false)
+                                }}
+                                className="flex items-center gap-2"
+                            >
+                                <input
+                                    type="text"
+                                    placeholder="Custom group name (e.g. Reception, Campfire)…"
+                                    value={newDutyGroupTitle}
+                                    onChange={(e) => setNewDutyGroupTitle(e.target.value)}
+                                    className="flex-1 min-w-0 h-10 px-3 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-teal-700"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={isSavingDuty || !newDutyGroupTitle.trim()}
+                                    className="min-h-[40px] px-3.5 rounded-xl bg-teal-800 hover:bg-teal-700 text-white text-xs font-bold disabled:opacity-40 shrink-0"
+                                >
+                                    Create
+                                </button>
+                            </form>
+                        </div>
+                    )}
+
+                    {/* Minimal Duty Groups */}
+                    {dutiesGrouped.length === 0 ? (
+                        <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-400">
+                            No duties yet. Pick a template above or create a custom group.
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                            {dutiesGrouped.map(([groupName, items]) => {
+                                const assignedCount = items.filter((i) => Boolean(i.member_id)).length
+                                return (
+                                    <div key={groupName} className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs flex flex-col">
+                                        {/* Group Header */}
+                                        <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <h4 className="text-sm font-black text-slate-900 truncate">{groupName}</h4>
+                                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">
+                                                    {assignedCount}/{items.length}
+                                                </span>
+                                            </div>
+                                            {canManageEventRoles && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteDutyGroup(groupName)}
+                                                    className="w-8 h-8 flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0"
+                                                    title="Delete group"
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {/* Compact 1-Line Duty Rows */}
+                                        <div className="divide-y divide-slate-100 flex-1">
+                                            {items.map((duty) => {
+                                                const assignedMember = duty.member_id
+                                                    ? allMembers.find((m) => m.id === duty.member_id)
+                                                    : null
+                                                return (
+                                                    <div
+                                                        key={duty.id}
+                                                        className="px-3.5 py-2 flex items-center justify-between gap-2"
+                                                    >
+                                                        <span className="text-xs sm:text-sm font-semibold text-slate-800 truncate min-w-0">
+                                                            {duty.item_name}
+                                                        </span>
+
+                                                        <div className="flex items-center gap-1 shrink-0">
+                                                            {canManageEventRoles ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setDutyYouthSearch('')
+                                                                        setAssigningDutyItem(duty)
+                                                                    }}
+                                                                    className={`min-h-[32px] px-2.5 py-1 rounded-xl text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                                                                        assignedMember
+                                                                            ? 'bg-teal-50 text-teal-900 border border-teal-200'
+                                                                            : 'bg-white text-slate-500 border border-dashed border-slate-300 hover:border-teal-600 hover:text-teal-800'
+                                                                    }`}
+                                                                >
+                                                                    {assignedMember
+                                                                        ? `${assignedMember.first_name} ${assignedMember.last_name}`
+                                                                        : '+ Assign'}
+                                                                </button>
+                                                            ) : (
+                                                                <span className="text-xs font-semibold text-slate-600">
+                                                                    {assignedMember
+                                                                        ? `${assignedMember.first_name} ${assignedMember.last_name}`
+                                                                        : '—'}
+                                                                </span>
+                                                            )}
+
+                                                            {canManageEventRoles && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeleteDutyItem(duty.id)}
+                                                                    className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50"
+                                                                    title="Remove item"
+                                                                >
+                                                                    <X className="h-3.5 w-3.5" />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )
+                                            })}
+                                        </div>
+
+                                        {/* Minimal Inline Add Item */}
+                                        {canManageEventRoles && (
+                                            <div className="px-3 py-2 bg-slate-50/70 border-t border-slate-100 flex items-center gap-1.5">
+                                                <input
+                                                    type="text"
+                                                    placeholder="+ Add item…"
+                                                    value={newDutyItemInputs[groupName] || ''}
+                                                    onChange={(e) =>
+                                                        setNewDutyItemInputs((prev) => ({
+                                                            ...prev,
+                                                            [groupName]: e.target.value,
+                                                        }))
+                                                    }
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') {
+                                                            e.preventDefault()
+                                                            handleAddDutyItem(groupName)
+                                                        }
+                                                    }}
+                                                    className="flex-1 min-w-0 h-8 px-2.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-teal-700"
+                                                />
+                                                {(newDutyItemInputs[groupName] || '').trim() && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={isSavingDuty}
+                                                        onClick={() => handleAddDutyItem(groupName)}
+                                                        className="min-h-[32px] px-2.5 rounded-lg bg-teal-800 text-white text-xs font-bold shrink-0"
+                                                    >
+                                                        Add
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* ── ASSIGN YOUTH TO DUTY MODAL ──────────────────────────────────── */}
+            {assigningDutyItem && (
+                <div data-modal="true" className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+                    <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 max-h-[88vh] flex flex-col overflow-hidden">
+                        <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2.5 sm:hidden shrink-0" />
+                        <div className="flex justify-between items-center border-b border-slate-100 px-4 py-3 shrink-0">
+                            <div className="min-w-0">
+                                <h3 className="text-sm sm:text-base font-black text-slate-900 truncate">
+                                    Assign Youth: {assigningDutyItem.item_name}
+                                </h3>
+                                <p className="text-xs text-slate-500 truncate">{assigningDutyItem.group_name}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setAssigningDutyItem(null)}
+                                className="w-9 h-9 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        <div className="p-3.5 space-y-2.5 flex-1 overflow-y-auto">
+                            <div className="relative">
+                                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+                                <input
+                                    type="text"
+                                    autoFocus
+                                    placeholder="Search youth scout by name…"
+                                    value={dutyYouthSearch}
+                                    onChange={(e) => setDutyYouthSearch(e.target.value)}
+                                    className="w-full h-10 pl-9 pr-3 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-teal-700"
+                                />
+                            </div>
+
+                            {assigningDutyItem.member_id && (
+                                <button
+                                    type="button"
+                                    disabled={isSavingDuty}
+                                    onClick={() => handleAssignDutyMember(assigningDutyItem.id, null)}
+                                    className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200"
+                                >
+                                    Clear Assignment (Unassign)
+                                </button>
+                            )}
+
+                            <div className="space-y-1.5 max-h-[45vh] overflow-y-auto">
+                                {(() => {
+                                    const q = dutyYouthSearch.trim().toLowerCase()
+                                    const participantIds = new Set(
+                                        (eventItem.event_participants || []).map((p: any) => p.member_id || p.members?.id)
+                                    )
+                                    const list = [...allMembers]
+                                        .filter((m) => !q || `${m.first_name} ${m.last_name}`.toLowerCase().includes(q))
+                                        .sort((a, b) => Number(participantIds.has(b.id)) - Number(participantIds.has(a.id)))
+
+                                    return list.map((m) => {
+                                        const isSelected = assigningDutyItem.member_id === m.id
+                                        const inEvent = participantIds.has(m.id)
+                                        return (
+                                            <button
+                                                key={m.id}
+                                                type="button"
+                                                disabled={isSavingDuty}
+                                                onClick={() => handleAssignDutyMember(assigningDutyItem.id, m.id)}
+                                                className={`w-full text-left px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all active:scale-[0.99] ${
+                                                    isSelected
+                                                        ? 'border-teal-600 bg-teal-50/80'
+                                                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="text-sm font-bold text-slate-900 truncate">
+                                                        {m.first_name} {m.last_name}
+                                                    </div>
+                                                    <div className="text-[11px] text-slate-500">
+                                                        {inEvent ? '✓ In Event Roster' : 'Group Youth'} {m.current_rank ? `• ${m.current_rank}` : ''}
+                                                    </div>
+                                                </div>
+                                                {isSelected && <Check className="h-4 w-4 text-teal-800 shrink-0" />}
+                                            </button>
+                                        )
+                                    })
+                                })()}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {activeTab === 'roster' && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-6 shadow-sm space-y-4 sm:space-y-6">
                     {/* Header & Section Filter Pills */}

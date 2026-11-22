@@ -78,6 +78,41 @@ export default function ScoutAIAssistant() {
   })
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const msgCounterRef = useRef(1)
+  const hydratedRef = useRef(false)
+
+  // Restore open state & chat session across page navigations
+  useEffect(() => {
+    try {
+      const savedOpen = sessionStorage.getItem('sdc_ai_open')
+      if (savedOpen === '1') setIsOpen(true)
+      const savedMsgs = sessionStorage.getItem('sdc_ai_messages')
+      if (savedMsgs) {
+        const parsed = JSON.parse(savedMsgs)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed)
+          msgCounterRef.current = parsed.length + 1
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      hydratedRef.current = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!hydratedRef.current) return
+    try {
+      sessionStorage.setItem('sdc_ai_open', isOpen ? '1' : '0')
+    } catch {}
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!hydratedRef.current) return
+    try {
+      sessionStorage.setItem('sdc_ai_messages', JSON.stringify(messages.slice(-40)))
+    } catch {}
+  }, [messages])
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })

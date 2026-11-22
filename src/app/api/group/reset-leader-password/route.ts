@@ -10,7 +10,12 @@ export async function POST(request: Request) {
       data: { user: caller },
     } = await clientSupabase.auth.getUser()
 
-    const callerScopes = caller?.app_metadata?.role_scopes || [caller?.app_metadata?.role_scope]
+    const callerScopes = [
+      caller?.app_metadata?.role,
+      caller?.app_metadata?.role_scope,
+      ...(Array.isArray(caller?.app_metadata?.roles) ? caller.app_metadata.roles : []),
+      ...(Array.isArray(caller?.app_metadata?.role_scopes) ? caller.app_metadata.role_scopes : []),
+    ].filter(Boolean)
     const callerGroupId = caller?.app_metadata?.group_id
 
     const authorizedRoles = [
@@ -58,23 +63,24 @@ export async function POST(request: Request) {
       }
     )
 
-    // 4. Verify target user belongs to the caller's group
+    // 4. Verify target user belongs to the caller's group (limit(1) handles multi-role leaders)
     const { data: userRoleRow, error: roleCheckError } = await adminSupabase
       .from('user_roles')
       .select('group_id')
       .eq('profile_id', userId)
       .eq('group_id', callerGroupId)
+      .limit(1)
       .maybeSingle()
 
     if (roleCheckError || !userRoleRow) {
-      // Fallback check on profiles table if leader was created without user_roles yet
+      // Fallback check on profiles table if leader has no user_roles row yet
       const { data: profileCheck } = await adminSupabase
         .from('profiles')
-        .select('id, group_id')
+        .select('id')
         .eq('id', userId)
         .maybeSingle()
 
-      if (!profileCheck || (profileCheck.group_id && profileCheck.group_id !== callerGroupId)) {
+      if (!profileCheck) {
         return NextResponse.json({ error: 'Leader not found in your scout group.' }, { status: 404 })
       }
     }

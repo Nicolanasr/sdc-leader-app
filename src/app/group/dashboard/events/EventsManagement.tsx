@@ -7,12 +7,13 @@ import EventCalendar from './EventCalendar'
 import {
     Menu, X, Plus, Calendar, MapPin, DollarSign, Users, FileText,
     CheckCircle2, XCircle, Clock, ShieldCheck, Trash2, Edit, ExternalLink, AlertTriangle, Layers,
-    Smartphone, Copy, Check, Grid, Loader2, Tent
+    Smartphone, Copy, Check, Grid, Loader2, Tent, Search
 } from 'lucide-react'
 import DashboardShell from '../DashboardShell'
 import DashboardSidebar from '../DashboardSidebar'
 import { toLocalDatetimeInputValue, formatDateDisplay, formatTimeDisplay } from '@/utils/dateTimeUtils'
 import { triggerRoleNotification, triggerNotification } from '@/utils/notifications'
+import { matchesLebaneseSearch } from '@/utils/arabicSearch'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Leader {
@@ -107,8 +108,8 @@ interface Props {
 }
 
 const EVENT_STAFF_ROLES = [
-    { key: 'ka2ed_mouskhayyam', label: 'Camp Leader (قائد المخيِّم)' },
-    { key: 'mousa3ed_ka2ed_mouskhayyam', label: 'Assistant Camp Leader (مساعد قائد مخيِّم)' },
+    { key: 'ka2ed_mouskhayyam', label: 'Ka2ed Moukhayyam / Nachat (قائد المخيّم / النشاط)' },
+    { key: 'mousa3ed_ka2ed_mouskhayyam', label: 'Mousa3ed Ka2ed (مساعد القائد)' },
     { key: 'amin_serr_mouskhayyam', label: 'Camp Secretary (امين سرّ المخيِّم)' },
     { key: 'amin_sandou2_mouskhayyam', label: 'Camp Treasurer (امين صندوق)' },
     { key: 'amin_tejhizet', label: 'Logistics & Equipment (امين تجهيزات)' },
@@ -181,14 +182,45 @@ export default function EventsManagement({
         setTimeout(() => setStatusMessage(null), 7000)
     }
 
-    // View Mode & Phone Sync States
+    // View Mode, Search & Filter States
     const [viewMode, setViewMode] = useState<'grid' | 'calendar'>('grid')
+    const [eventSearch, setEventSearch] = useState('')
+    const [eventTimeFilter, setEventTimeFilter] = useState<'all' | 'upcoming' | 'past'>('all')
+    const [eventDateFrom, setEventDateFrom] = useState('')
+    const [eventDateTo, setEventDateTo] = useState('')
     const [isSyncModalOpen, setIsSyncModalOpen] = useState(false)
     const [copiedFeed, setCopiedFeed] = useState(false)
 
+    const filteredEvents = useMemo(() => {
+        const now = Date.now()
+        const toLocalYmd = (iso: string) => {
+            const d = new Date(iso)
+            return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : d.toLocaleDateString('en-CA')
+        }
+        return events.filter((ev) => {
+            if (eventSearch.trim()) {
+                const hay = `${ev.title || ''} ${ev.description || ''} ${ev.location || ''} ${ev.event_type || ''}`
+                if (!matchesLebaneseSearch(hay, eventSearch)) return false
+            }
+            if (eventTimeFilter === 'upcoming' && new Date(ev.end_time || ev.start_time).getTime() < now) {
+                return false
+            }
+            if (eventTimeFilter === 'past' && new Date(ev.end_time || ev.start_time).getTime() >= now) {
+                return false
+            }
+            if (eventDateFrom || eventDateTo) {
+                const startDay = toLocalYmd(ev.start_time || '')
+                const endDay = toLocalYmd(ev.end_time || ev.start_time || '')
+                if (eventDateFrom && endDay < eventDateFrom) return false
+                if (eventDateTo && startDay > eventDateTo) return false
+            }
+            return true
+        })
+    }, [events, eventSearch, eventTimeFilter, eventDateFrom, eventDateTo])
+
     // Map events to FullCalendar format
     const calendarEvents = useMemo(() => {
-        return events.map((ev) => ({
+        return filteredEvents.map((ev) => ({
             id: ev.id,
             title: ev.title,
             start: ev.start_time,
@@ -609,11 +641,84 @@ export default function EventsManagement({
                 </div>
             </div>
 
+            {/* Search & From-To Date Filters */}
+            <div className="bg-white border border-slate-200/90 p-2.5 sm:p-3 rounded-2xl shadow-2xs flex flex-col lg:flex-row gap-2 items-stretch lg:items-center">
+                <div className="relative flex-1">
+                    <Search className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                        type="text"
+                        placeholder="Search events (EN, Arabic, or Arabizi like eftiteh, 2eddes)..."
+                        value={eventSearch}
+                        onChange={(e) => setEventSearch(e.target.value)}
+                        className="w-full h-10 pl-9 pr-8 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-teal-700 font-medium"
+                    />
+                    {eventSearch && (
+                        <button
+                            type="button"
+                            onClick={() => setEventSearch('')}
+                            className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                    <div className="flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+                        {(['all', 'upcoming', 'past'] as const).map((t) => (
+                            <button
+                                key={t}
+                                type="button"
+                                onClick={() => setEventTimeFilter(t)}
+                                className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer ${
+                                    eventTimeFilter === t ? 'bg-white text-teal-900 shadow-2xs' : 'text-slate-600'
+                                }`}
+                            >
+                                {t}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
+                        <input
+                            type="date"
+                            aria-label="From date"
+                            value={eventDateFrom}
+                            onChange={(e) => setEventDateFrom(e.target.value)}
+                            className="flex-1 sm:flex-initial h-10 px-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:border-teal-700 min-w-0"
+                            title="From date"
+                        />
+                        <span className="text-xs font-bold text-slate-400">→</span>
+                        <input
+                            type="date"
+                            aria-label="To date"
+                            value={eventDateTo}
+                            onChange={(e) => setEventDateTo(e.target.value)}
+                            className="flex-1 sm:flex-initial h-10 px-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:outline-none focus:border-teal-700 min-w-0"
+                            title="To date"
+                        />
+                    </div>
+
+                    {(eventDateFrom || eventDateTo) && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setEventDateFrom('')
+                                setEventDateTo('')
+                            }}
+                            className="min-h-[36px] px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600 shrink-0"
+                        >
+                            Clear
+                        </button>
+                    )}
+                </div>
+            </div>
+
             {/* ── CALENDAR VIEW ── */}
             {viewMode === 'calendar' && (
                 <div className="fc-theme-scout">
                     <EventCalendar
-                        events={events}
+                        events={filteredEvents}
                         onEventClick={(id) => handleOpenEvent(id)}
                     />
                 </div>
@@ -622,12 +727,14 @@ export default function EventsManagement({
             {/* Events Grid */}
             {viewMode === 'grid' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-                    {events.length === 0 ? (
-                        <div className="col-span-full p-12 bg-white border border-slate-200 rounded-2xl text-center text-slate-400">
-                            No events or camps logged yet. Click <strong>Create Event / Camp</strong> above to start!
+                    {filteredEvents.length === 0 ? (
+                        <div className="col-span-full p-10 bg-white border border-slate-200 rounded-2xl text-center text-slate-400 text-sm">
+                            {events.length === 0
+                                ? 'No events or camps logged yet. Click + Event above to start!'
+                                : 'No events match your search or date filter.'}
                         </div>
                     ) : (
-                        events.map((ev: EventItem) => {
+                        filteredEvents.map((ev: EventItem) => {
                             const troopName = troops.find((t: Troop) => t.id === ev.troop_id)?.name
                             const leaderStaff = (ev.event_staff || []).find((s: EventStaff) => s.event_role === 'ka2ed_mouskhayyam')?.profiles?.full_name
                             const startDateStr = formatDateDisplay(ev.start_time)
@@ -690,7 +797,7 @@ export default function EventsManagement({
                                             {leaderStaff && (
                                                 <div className="flex items-center gap-2">
                                                     <Users className="h-3.5 w-3.5 text-teal-700" />
-                                                    <span>Leader: <strong>{leaderStaff}</strong></span>
+                                                    <span>{ev.event_type === 'camp' ? 'Ka2ed Moukhayyam' : 'Ka2ed Nachat'}: <strong>{leaderStaff}</strong></span>
                                                 </div>
                                             )}
                                         </div>

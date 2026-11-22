@@ -185,6 +185,14 @@ export default async function EventDetailsPage({ params }: PageProps) {
   const initialPantryRequests = pantryReqRes.data || []
   const userName = userProfileRes.data?.full_name || user.email || 'Leader'
 
+  // Fetch dynamic event duties / mahemm (gracefully fallback to [] if migration not yet run)
+  const { data: dutiesData } = await supabase
+    .from('event_duty_assignments')
+    .select('id, event_id, group_name, item_name, member_id, sort_order')
+    .eq('event_id', eventId)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true })
+
   return (
     <EventWorkspace
       event={eventData}
@@ -197,6 +205,7 @@ export default async function EventDetailsPage({ params }: PageProps) {
       initialGroupPantry={initialGroupPantry}
       initialShoppingList={initialShoppingList}
       initialPantryRequests={initialPantryRequests}
+      initialDuties={dutiesData || []}
       currentRole={role}
       roles={roles}
       patrolRole={memberPatrolRole}

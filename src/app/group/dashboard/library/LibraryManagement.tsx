@@ -35,6 +35,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react'
 import Link from 'next/link'
+import { matchesLebaneseSearch } from '@/utils/arabicSearch'
 
 export interface EventMediaItem {
   id: string
@@ -123,7 +124,7 @@ export default function LibraryManagement({
   initialItems,
   initialEventMedia = [],
 }: Props) {
-  const [archiveView, setArchiveView] = useState<'library' | 'events'>('library')
+  const [archiveView, setArchiveView] = useState<'browse' | 'library' | 'events'>('browse')
   const [itemsList, setItemsList] = useState<ArchiveItem[]>(initialItems)
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [selectedBranch, setSelectedBranch] = useState<string>('all')
@@ -231,13 +232,8 @@ export default function LibraryManagement({
       if (selectedCategory !== 'all' && item.category !== selectedCategory) return false
       if (selectedBranch !== 'all' && item.branch_scope !== selectedBranch && item.branch_scope !== 'all') return false
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase()
-        const matchTitle = item.title.toLowerCase().includes(query)
-        const matchDesc = (item.description || '').toLowerCase().includes(query)
-        const matchAuthor = (item.author_composer || '').toLowerCase().includes(query)
-        const matchTags = item.tags.some((t) => t.toLowerCase().includes(query))
-        const matchLyrics = (item.lyrics_text || '').toLowerCase().includes(query)
-        if (!matchTitle && !matchDesc && !matchAuthor && !matchTags && !matchLyrics) return false
+        const hay = `${item.title} ${item.description || ''} ${item.author_composer || ''} ${item.tags.join(' ')} ${item.lyrics_text || ''}`
+        if (!matchesLebaneseSearch(hay, searchQuery)) return false
       }
       return true
     })
@@ -513,12 +509,24 @@ export default function LibraryManagement({
           )}
         </div>
 
-        {/* ── SEGMENTED VIEW SWITCHER: GROUP LIBRARY vs EVENT MEDIA ARCHIVE ── */}
+        {/* ── SEGMENTED VIEW SWITCHER: FOLDERS & ALL vs LIBRARY vs EVENT MEDIA ── */}
         <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs gap-1">
           <button
             type="button"
+            onClick={() => setArchiveView('browse')}
+            className={`flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
+              archiveView === 'browse'
+                ? 'bg-white text-teal-900 shadow-xs font-black'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <FolderArchive className="h-4 w-4 shrink-0" />
+            <span>Folders & All</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setArchiveView('library')}
-            className={`flex-1 min-h-[40px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
+            className={`flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
               archiveView === 'library'
                 ? 'bg-white text-teal-900 shadow-xs font-black'
                 : 'text-slate-600 hover:text-slate-900'
@@ -530,18 +538,251 @@ export default function LibraryManagement({
           <button
             type="button"
             onClick={() => setArchiveView('events')}
-            className={`flex-1 min-h-[40px] py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
+            className={`flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
               archiveView === 'events'
                 ? 'bg-white text-teal-900 shadow-xs font-black'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <FolderOpen className="h-4 w-4 shrink-0" />
-            <span>Event Media ({initialEventMedia.length})</span>
+            <span>Events ({initialEventMedia.length})</span>
           </button>
         </div>
 
-        {archiveView === 'library' ? (
+        {archiveView === 'browse' ? (
+        <div className="space-y-4">
+          {/* Unified Search across BOTH Library & Event Media */}
+          <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-xs">
+            <div className="relative">
+              <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search any book, song, event photo, camp PDF, or uploader..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full h-10 pl-10 pr-8 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-teal-700 font-medium"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {searchQuery.trim() ? (
+            <div className="space-y-4">
+              {/* Unified Search Results: Library + Event Media */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-2.5">
+                <h3 className="text-xs font-black uppercase tracking-wider text-teal-900">
+                  Library Matches ({filteredItems.length})
+                </h3>
+                {filteredItems.length === 0 ? (
+                  <p className="text-xs text-slate-400">No matching library resources.</p>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {filteredItems.slice(0, 12).map((item) => (
+                      <div key={item.id} className="py-2.5 flex items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 truncate">{item.title}</p>
+                          <p className="text-xs text-slate-500 truncate">
+                            {item.category.replace(/_/g, ' ')} {item.author_composer ? `• ${item.author_composer}` : ''}
+                          </p>
+                        </div>
+                        {(item.file_url || item.youtube_url) && (
+                          <a
+                            href={item.file_url || item.youtube_url || '#'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-teal-800 text-white text-xs font-bold flex items-center gap-1 shrink-0"
+                          >
+                            <span>Open</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-2.5">
+                <h3 className="text-xs font-black uppercase tracking-wider text-amber-800">
+                  Event Media Matches
+                </h3>
+                {(() => {
+                  const q = searchQuery.trim().toLowerCase()
+                  const matches = initialEventMedia.filter((m) =>
+                    `${m.title} ${m.events?.title || ''} ${m.profiles?.full_name || ''}`.toLowerCase().includes(q)
+                  )
+                  if (matches.length === 0) return <p className="text-xs text-slate-400">No matching event media.</p>
+                  return (
+                    <div className="divide-y divide-slate-100">
+                      {matches.slice(0, 20).map((doc) => (
+                        <div key={doc.id} className="py-2.5 flex items-center justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-slate-900 truncate">{doc.title}</p>
+                            <p className="text-xs text-slate-500 truncate">
+                              📁 {doc.events?.title} • {doc.profiles?.full_name || 'Leader'}
+                            </p>
+                          </div>
+                          <a
+                            href={doc.file_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-teal-800 text-white text-xs font-bold flex items-center gap-1 shrink-0"
+                          >
+                            <span>Open</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })()}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Folder Grid 1: Group Library Categories */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-teal-800" />
+                    <span>Group Library Folders</span>
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('all')
+                      setArchiveView('library')
+                    }}
+                    className="text-xs font-bold text-teal-800 hover:underline"
+                  >
+                    View all →
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {CATEGORIES.filter((c) => c.id !== 'all').map((cat) => {
+                    const Icon = cat.icon
+                    const count = itemsList.filter((i) => i.category === cat.id).length
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(cat.id)
+                          setArchiveView('library')
+                        }}
+                        className="p-3 rounded-2xl bg-slate-50 hover:bg-teal-50/70 border border-slate-200/80 text-left transition-all active:scale-95 space-y-1 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between">
+                          <Icon className="h-4 w-4 text-teal-800" />
+                          <span className="text-[11px] font-black px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">
+                            {count}
+                          </span>
+                        </div>
+                        <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">{cat.label}</div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Folder Grid 2: Events & Camps by Year */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-3 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <FolderOpen className="h-4 w-4 text-amber-600" />
+                    <span>Event Media Folders (By Year & Event)</span>
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEventYearFilter('all')
+                      setEventSearch('')
+                      setArchiveView('events')
+                    }}
+                    className="text-xs font-bold text-teal-800 hover:underline"
+                  >
+                    Browse all →
+                  </button>
+                </div>
+
+                {groupedEventMedia.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-2">
+                    No event media uploaded yet. Upload files inside any Event&apos;s Documents tab and they appear here automatically.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {groupedEventMedia.flatMap((yg) =>
+                      yg.events.map(({ event, items }) => (
+                        <button
+                          key={event.id}
+                          type="button"
+                          onClick={() => {
+                            setEventYearFilter(yg.year)
+                            setEventSearch(event.title)
+                            setArchiveView('events')
+                          }}
+                          className="p-3 rounded-2xl bg-slate-50 hover:bg-amber-50/60 border border-slate-200/80 text-left transition-all active:scale-[0.99] flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <FolderOpen className="h-5 w-5 text-amber-600 shrink-0" />
+                            <div className="min-w-0">
+                              <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                                {event.title}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {yg.year} • {event.event_type?.replace(/_/g, ' ')}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700 shrink-0">
+                            {items.length}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Latest Uploads (Library + Events combined) */}
+              {initialEventMedia.length > 0 && (
+                <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-2.5 shadow-2xs">
+                  <h2 className="text-sm font-black text-slate-900">Recent Event Media Uploads</h2>
+                  <div className="divide-y divide-slate-100">
+                    {initialEventMedia.slice(0, 6).map((doc) => (
+                      <div key={doc.id} className="py-2.5 flex items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">{doc.title}</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            📁 {doc.events?.title} • {doc.profiles?.full_name || 'Leader'}
+                          </p>
+                        </div>
+                        <a
+                          href={doc.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[34px] px-3 py-1.5 rounded-xl bg-teal-800 text-white text-xs font-bold flex items-center gap-1 shrink-0"
+                        >
+                          <span>Open</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        ) : archiveView === 'library' ? (
         <>
         {/* ── SEARCH & FILTER BAR ── */}
         <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">

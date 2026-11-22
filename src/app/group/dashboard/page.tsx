@@ -171,20 +171,20 @@ export default async function GroupDashboardPage() {
       } | null
     }
 
-    const formatStaffRole = (roleKey?: string | null) => {
+    const formatStaffRole = (roleKey?: string | null, eventType?: string | null) => {
       if (!roleKey) return 'Staff'
       if (roleKey === 'amin_serr_mouskhayyam' || roleKey === 'amin_serr') return 'Event Secretary'
       if (roleKey === 'amin_sandou2_mouskhayyam' || roleKey === 'amin_sandou2') return 'Event Treasurer'
       if (roleKey === 'amin_tejhizet' || roleKey === 'mas2oul_tejhizet') return 'Event Quartermaster'
       if (roleKey === 'mas2oul_matbakh' || roleKey === 'mas2oul_mounet' || roleKey === 'amin_mounet') return 'Provisions & Kitchen'
-      if (roleKey === 'ka2ed_mouskhayyam') return 'Camp Leader'
-      if (roleKey === 'mousa3ed_ka2ed_mouskhayyam') return 'Assistant Camp Leader'
+      if (roleKey === 'ka2ed_mouskhayyam') return eventType === 'camp' ? 'Ka2ed Moukhayyam' : 'Ka2ed Nachat'
+      if (roleKey === 'mousa3ed_ka2ed_mouskhayyam') return eventType === 'camp' ? 'Mousa3ed Ka2ed Moukhayyam' : 'Mousa3ed Ka2ed Nachat'
       return roleKey.replace(/_/g, ' ')
     }
 
     for (const s of (staffData || []) as unknown as StaffRow[]) {
       if (s.events) {
-        const roleLabel = formatStaffRole(s.event_role)
+        const roleLabel = formatStaffRole(s.event_role, s.events.event_type)
         const existing = eventsMap.get(s.events.id)
         if (existing) {
           existing.staffRole = roleLabel

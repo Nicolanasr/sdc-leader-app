@@ -83,33 +83,62 @@ export default async function LibraryPage() {
     console.error('[LibraryPage] Error fetching archive items:', error)
   }
 
-  // 7. Fetch all event media & documents for this group
-  const { data: eventDocsData, error: eventDocsErr } = await adminDb
-    .from('event_documents')
+  // 7. Fetch all event media & documents for this group (via events -> event_documents)
+  const { data: eventsWithDocs, error: eventDocsErr } = await adminDb
+    .from('events')
     .select(`
       id,
       title,
-      file_url,
-      created_at,
-      uploaded_by,
-      profiles:uploaded_by (full_name),
-      events!inner (
-        id,
-        title,
-        event_type,
-        start_date,
-        group_id,
-        target_troop_ids,
-        is_deleted
-      )
+      event_type,
+      start_time,
+      group_id,
+      troop_id,
+      event_documents (*)
     `)
-    .eq('events.group_id', groupId)
-    .eq('events.is_deleted', false)
-    .order('created_at', { ascending: false })
+    .eq('group_id', groupId)
+    .eq('is_deleted', false)
+    .order('start_time', { ascending: false })
 
   if (eventDocsErr) {
     console.error('[LibraryPage] Error fetching event documents:', eventDocsErr)
   }
+
+  const uploaderIds = Array.from(
+    new Set(
+      (eventsWithDocs || []).flatMap((ev: any) =>
+        (ev.event_documents || []).map((d: any) => d.uploaded_by).filter(Boolean)
+      )
+    )
+  )
+
+  let uploaderMap: Record<string, string> = {}
+  if (uploaderIds.length > 0) {
+    const { data: profs } = await adminDb
+      .from('profiles')
+      .select('id, full_name')
+      .in('id', uploaderIds)
+    for (const p of profs || []) {
+      uploaderMap[p.id] = p.full_name || 'Leader'
+    }
+  }
+
+  const eventMediaList = (eventsWithDocs || []).flatMap((ev: any) =>
+    (ev.event_documents || []).map((doc: any) => ({
+      id: doc.id,
+      title: doc.title,
+      file_url: doc.file_url,
+      created_at: doc.created_at,
+      uploaded_by: doc.uploaded_by,
+      profiles: doc.uploaded_by ? { full_name: uploaderMap[doc.uploaded_by] || 'Leader' } : null,
+      events: {
+        id: ev.id,
+        title: ev.title,
+        event_type: ev.event_type,
+        start_date: ev.start_time,
+        target_troop_ids: ev.troop_id ? [ev.troop_id] : [],
+      },
+    }))
+  )
 
   return (
     <LibraryManagement
@@ -122,7 +151,7 @@ export default async function LibraryPage() {
       canManage={canManage}
       troops={troopsList}
       initialItems={archiveItems || []}
-      initialEventMedia={(eventDocsData || []) as any}
+      initialEventMedia={eventMediaList}
     />
   )
 }

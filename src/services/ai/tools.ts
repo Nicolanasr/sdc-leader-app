@@ -268,14 +268,23 @@ export async function executeToolCall(
           return { success: false, error: 'Please provide a scout member name.' }
         }
 
-        // 1. Locate member
-        const { data: members } = await supabase
+        // 1. Locate member (support full name "First Last" as well as single token)
+        const nameTokens = memberName.split(/\s+/).filter(Boolean)
+        let memberQuery = supabase
           .from('members')
-          .select('id, first_name, last_name, current_rank, promise_date, troops(name)')
+          .select('id, first_name, last_name, current_rank, promise_date, totem_animal, totem_adjective, totem_date, totem_location, troops(name)')
           .eq('group_id', groupId)
           .eq('is_deleted', false)
-          .or(`first_name.ilike.%${memberName}%,last_name.ilike.%${memberName}%`)
-          .limit(10)
+
+        if (nameTokens.length >= 2) {
+          memberQuery = memberQuery
+            .ilike('first_name', `%${nameTokens[0]}%`)
+            .ilike('last_name', `%${nameTokens.slice(1).join(' ')}%`)
+        } else {
+          memberQuery = memberQuery.or(`first_name.ilike.%${memberName}%,last_name.ilike.%${memberName}%`)
+        }
+
+        const { data: members } = await memberQuery.limit(10)
 
         if (!members || members.length === 0) {
           return {
@@ -289,28 +298,35 @@ export async function executeToolCall(
 
         const targetMember = members[0]
 
-        // 2. Fetch progression records
-        const { data: records } = await supabase
-          .from('member_progression_records')
-          .select(`
-            id,
-            completed_at,
-            notes,
-            validated_by,
-            progression_requirements (
+        // 2. Fetch progression records AND member_history (promotions, totems, promise ceremonies, milestones)
+        const [{ data: records }, { data: historyRows }] = await Promise.all([
+          supabase
+            .from('member_progression_records')
+            .select(`
               id,
-              title,
-              category,
-              progression_classes (
+              completed_at,
+              notes,
+              validated_by,
+              progression_requirements (
                 id,
-                name,
-                badge_icon
-              )
-            ),
-            profiles:validated_by ( full_name )
-          `)
-          .eq('member_id', targetMember.id)
-          .order('completed_at', { ascending: false })
+                title,
+                category,
+                progression_classes (
+                  id,
+                  name,
+                  badge_icon
+                )
+              ),
+              profiles:validated_by ( full_name )
+            `)
+            .eq('member_id', targetMember.id)
+            .order('completed_at', { ascending: false }),
+          supabase
+            .from('member_history')
+            .select('id, event_type, old_value, new_value, event_date, event_time, location, notes, created_at')
+            .eq('member_id', targetMember.id)
+            .order('event_date', { ascending: false }),
+        ])
 
         interface ProgressionRecordRow {
           id: string
@@ -342,7 +358,21 @@ export async function executeToolCall(
               troop: targetTroop || 'Unassigned',
               currentRank: targetMember.current_rank || 'Scout',
               promiseDate: targetMember.promise_date || 'Not yet invested',
+              totem: targetMember.totem_animal
+                ? `${targetMember.totem_animal}${targetMember.totem_adjective ? ` (${targetMember.totem_adjective})` : ''}`
+                : null,
+              totemDate: targetMember.totem_date || null,
+              totemLocation: targetMember.totem_location || null,
             },
+            promotionAndMilestoneHistory: (historyRows || []).map((h: any) => ({
+              type: h.event_type,
+              from: h.old_value,
+              to: h.new_value,
+              date: h.event_date || h.created_at,
+              time: h.event_time || null,
+              location: h.location || null,
+              notes: h.notes || null,
+            })),
             totalRequirementsCompleted: records?.length || 0,
             completedMilestones: typedRecords.map((r) => ({
               classOrRank: r.progression_requirements?.progression_classes?.name,
@@ -413,18 +443,33 @@ export async function executeToolCall(
         if (error) throw error
 
         const typedEvents = (events || []) as unknown as EventRow[]
+        const fmtBeirut = (iso: string | null | undefined) => {
+          if (!iso) return null
+          const d = new Date(iso)
+          if (Number.isNaN(d.getTime())) return iso
+          return new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Beirut',
+            year: 'numeric',
+            month: 'short',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          }).format(d)
+        }
 
         return {
           success: true,
           data: {
+            timezone: 'Asia/Beirut',
             totalMatchingEvents: totalMatching ?? typedEvents.length,
             displayedCount: typedEvents.length,
             events: typedEvents.map((ev) => ({
               id: ev.id,
               title: ev.title,
               type: ev.event_type,
-              start: ev.start_time,
-              end: ev.end_time,
+              start: fmtBeirut(ev.start_time),
+              end: fmtBeirut(ev.end_time),
               location: ev.location || 'Saint Jean Marc Ground',
               unit: ev.troops?.name || 'Whole Group',
               fee: ev.participant_fee ? `${ev.participant_fee} USD` : 'Free / Not set',
