@@ -102,6 +102,7 @@ export default function AdminSwitchClient({
         'mas2oul_mounet',
         'amin_mounet_group',
         'mas2oul_toswir',
+        'mas2oul_nachatet',
         'ka2ed_idare',
       ].includes(u.role)
     }

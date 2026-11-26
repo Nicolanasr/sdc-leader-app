@@ -31,6 +31,7 @@ async function seed() {
     { name: 'amin_sandou2_group', permission_scope: 'amin_sandou2_group' },
     { name: 'amin_tejhizet_group', permission_scope: 'amin_tejhizet_group' },
     { name: 'mas2oul_toswir', permission_scope: 'mas2oul_toswir' },
+    { name: 'mas2oul_nachatet', permission_scope: 'mas2oul_nachatet' },
     { name: 'mas2oul_mounet', permission_scope: 'mas2oul_mounet' },
     { name: 'ka2ed_idare', permission_scope: 'ka2ed_idare' },
     { name: 'ka2ed_fer2a', permission_scope: 'ka2ed_fer2a' },

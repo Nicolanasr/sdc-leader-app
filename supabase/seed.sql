@@ -11,6 +11,7 @@ INSERT INTO public.roles (id, name, permission_scope) VALUES
     (gen_random_uuid(), 'amin_sandou2_group', 'amin_sandou2_group'),
     (gen_random_uuid(), 'amin_tejhizet_group', 'amin_tejhizet_group'),
     (gen_random_uuid(), 'mas2oul_toswir', 'mas2oul_toswir'),
+    (gen_random_uuid(), 'mas2oul_nachatet', 'mas2oul_nachatet'),
     (gen_random_uuid(), 'mas2oul_mounet', 'mas2oul_mounet'),
     (gen_random_uuid(), 'ka2ed_idare', 'ka2ed_idare'),
     (gen_random_uuid(), 'ka2ed_fer2a', 'ka2ed_fer2a'),

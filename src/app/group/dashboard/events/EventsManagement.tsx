@@ -190,6 +190,34 @@ export default function EventsManagement({
     const [eventDateTo, setEventDateTo] = useState('')
     const [isSyncModalOpen, setIsSyncModalOpen] = useState(false)
     const [copiedFeed, setCopiedFeed] = useState(false)
+    const [deleteConfirmEvent, setDeleteConfirmEvent] = useState<EventItem | null>(null)
+    const [isDeletingEvent, setIsDeletingEvent] = useState(false)
+    const [swipeState, setSwipeState] = useState<{ id: string; startX: number; startY: number; offsetX: number; locked?: 'h' | 'v' } | null>(null)
+
+    const allUserRoles = useMemo(
+        () => Array.from(new Set([currentRole, ...(roles || [])].filter(Boolean))),
+        [currentRole, roles]
+    )
+
+    const handleDeleteEvent = async () => {
+        if (!deleteConfirmEvent) return
+        setIsDeletingEvent(true)
+        try {
+            const { error } = await supabase
+                .from('events')
+                .update({ is_deleted: true })
+                .eq('id', deleteConfirmEvent.id)
+            if (error) throw error
+            setEvents((prev) => prev.filter((e) => e.id !== deleteConfirmEvent.id))
+            showStatus(`Deleted "${deleteConfirmEvent.title}".`, 'success')
+            setDeleteConfirmEvent(null)
+            router.refresh()
+        } catch (err: any) {
+            showStatus(err?.message || 'Failed to delete event.', 'error')
+        } finally {
+            setIsDeletingEvent(false)
+        }
+    }
 
     const filteredEvents = useMemo(() => {
         const now = Date.now()
@@ -256,6 +284,51 @@ export default function EventsManagement({
     const [staffAssignments, setStaffAssignments] = useState<Record<string, string>>({})
 
     // Reset Create Form
+    const [endTimeTouched, setEndTimeTouched] = useState(false)
+
+    const addHoursToTime = (hhmm: string, hrs: number) => {
+        const [h, m] = (hhmm || '15:00').split(':').map(Number)
+        const total = Math.min(23 * 60 + 59, (h || 0) * 60 + (m || 0) + hrs * 60)
+        return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+    }
+
+    const handleStartDateChange = (newDate: string) => {
+        if (!newDate) {
+            setStartTime('')
+            return
+        }
+        const curTime = startTime.slice(11, 16) || '15:00'
+        setStartTime(`${newDate}T${curTime}`)
+        const curEndDate = endTime.slice(0, 10)
+        if (!endTimeTouched || !endTime || curEndDate < newDate) {
+            const curEndTime = endTime.slice(11, 16) || addHoursToTime(curTime, 2)
+            setEndTime(`${newDate}T${curEndTime}`)
+        }
+    }
+
+    const handleStartTimeChange = (newTime: string) => {
+        const curDate = startTime.slice(0, 10) || new Date().toLocaleDateString('en-CA')
+        setStartTime(`${curDate}T${newTime}`)
+        if (!endTimeTouched) {
+            const curEndDate = endTime.slice(0, 10) || curDate
+            setEndTime(`${curEndDate}T${addHoursToTime(newTime, 2)}`)
+        }
+    }
+
+    const applyDurationPreset = (opts: { hours?: number; days?: number }) => {
+        const sDate = startTime.slice(0, 10) || new Date().toLocaleDateString('en-CA')
+        const sTime = startTime.slice(11, 16) || '15:00'
+        if (!startTime) setStartTime(`${sDate}T${sTime}`)
+        if (opts.hours) {
+            setEndTime(`${sDate}T${addHoursToTime(sTime, opts.hours)}`)
+        } else if (opts.days) {
+            const d = new Date(`${sDate}T12:00:00`)
+            d.setDate(d.getDate() + opts.days)
+            setEndTime(`${d.toLocaleDateString('en-CA')}T${sTime}`)
+        }
+        setEndTimeTouched(true)
+    }
+
     const resetForm = () => {
         setEditingEventId(null)
         setTitle('')
@@ -265,6 +338,7 @@ export default function EventsManagement({
         setTargetTroopId('')
         setStartTime('')
         setEndTime('')
+        setEndTimeTouched(false)
         setLocation('')
         setParticipantFee('0')
         setStaffAssignments({})
@@ -740,85 +814,186 @@ export default function EventsManagement({
                             const startDateStr = formatDateDisplay(ev.start_time)
                             const totalParticipants = (ev.event_participants || []).length
                             const presentCount = (ev.event_participants || []).filter((p: EventParticipant) => p.attendance_status === 'present').length
-                            const isGroupLeader = ['chef_groupe', 'assistant_chef_groupe', 'configurator'].includes(currentRole)
-                            const isEventLeader = (ev.event_staff || []).some((s: EventStaff) => s.profile_id === userProfileId && s.event_role === 'ka2ed_mouskhayyam')
-                            const canEditThisEvent = isGroupLeader || isEventLeader
+                            const isGroupEventEditor = allUserRoles.some((r) =>
+                                ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'mas2oul_nachatet', 'configurator'].includes(r)
+                            )
+                            const isEventLeader = (ev.event_staff || []).some(
+                                (s: EventStaff) =>
+                                    s.profile_id === userProfileId &&
+                                    (s.event_role === 'ka2ed_mouskhayyam' || s.event_role === 'mousa3ed_ka2ed_mouskhayyam')
+                            )
+                            const canEditThisEvent = isGroupEventEditor || isEventLeader
                             const isThisOpening = openingEventId === ev.id
                             const isAnyOpening = Boolean(openingEventId)
+                            const activeSwipeX = swipeState?.id === ev.id ? swipeState.offsetX : 0
 
                             return (
-                                <div
-                                    key={ev.id}
-                                    onClick={() => handleOpenEvent(ev.id)}
-                                    className={`bg-white border rounded-2xl p-4 sm:p-6 shadow-sm transition-all flex flex-col justify-between ${
-                                        isThisOpening
-                                            ? 'border-teal-600 ring-2 ring-teal-500/20 shadow-md cursor-wait'
-                                            : isAnyOpening
-                                            ? 'border-slate-200 opacity-50 pointer-events-none'
-                                            : 'border-slate-200 hover:border-teal-500 hover:shadow-md cursor-pointer'
-                                    }`}
-                                >
-                                    <div>
-                                        <div className="flex items-center justify-between gap-2 mb-3">
-                                            <div className="flex items-center gap-1.5">
-                                                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${ev.scope === 'group' ? 'bg-teal-100 text-teal-800' : 'bg-amber-100 text-amber-800'
-                                                    }`}>
-                                                    {ev.scope === 'group' ? 'Group Event' : `Unit: ${troopName || 'Troop'}`}
-                                                </span>
-                                                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">
-                                                    {ev.event_type}
-                                                </span>
+                                <div key={ev.id} className="relative overflow-hidden rounded-2xl">
+                                    {/* Gmail-style Red Delete Backdrop revealed on left swipe */}
+                                    {canEditThisEvent && (
+                                        <div className="absolute inset-0 bg-rose-600 text-white flex items-center justify-end px-6 rounded-2xl pointer-events-none">
+                                            <div className="flex flex-col items-center gap-1">
+                                                <Trash2 className="h-5 w-5" />
+                                                <span className="text-[11px] font-black uppercase tracking-wider">Delete</span>
                                             </div>
-                                            {canEditThisEvent && (
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); openEditModal(ev) }}
-                                                    className="text-slate-400 hover:text-teal-800 p-1 transition-colors rounded-lg hover:bg-slate-100"
-                                                    title="Edit Event Details"
-                                                >
-                                                    <Edit className="h-4 w-4" />
-                                                </button>
-                                            )}
+                                        </div>
+                                    )}
+
+                                    <div
+                                        onTouchStart={(e) => {
+                                            if (!canEditThisEvent || isAnyOpening) return
+                                            const t = e.touches[0]
+                                            setSwipeState({ id: ev.id, startX: t.clientX, startY: t.clientY, offsetX: 0 })
+                                        }}
+                                        onTouchMove={(e) => {
+                                            if (!swipeState || swipeState.id !== ev.id) return
+                                            const t = e.touches[0]
+                                            const dx = t.clientX - swipeState.startX
+                                            const dy = t.clientY - swipeState.startY
+                                            const locked = swipeState.locked || (Math.abs(dx) > 10 || Math.abs(dy) > 10 ? (Math.abs(dx) > Math.abs(dy) ? 'h' : 'v') : undefined)
+                                            if (locked === 'v') {
+                                                setSwipeState(null)
+                                                return
+                                            }
+                                            if (locked === 'h') {
+                                                const clamped = Math.max(-120, Math.min(0, dx))
+                                                setSwipeState({ ...swipeState, offsetX: clamped, locked: 'h' })
+                                            }
+                                        }}
+                                        onTouchEnd={() => {
+                                            if (!swipeState || swipeState.id !== ev.id) return
+                                            const triggered = swipeState.offsetX <= -75
+                                            setSwipeState(null)
+                                            if (triggered) {
+                                                setDeleteConfirmEvent(ev)
+                                            }
+                                        }}
+                                        onClick={() => {
+                                            if (Math.abs(activeSwipeX) > 8) return
+                                            handleOpenEvent(ev.id)
+                                        }}
+                                        style={{
+                                            transform: activeSwipeX ? `translateX(${activeSwipeX}px)` : undefined,
+                                            transition: swipeState?.id === ev.id ? 'none' : 'transform 180ms ease-out',
+                                        }}
+                                        className={`relative z-10 bg-white border rounded-2xl p-4 sm:p-6 shadow-sm transition-all flex flex-col justify-between h-full ${
+                                            isThisOpening
+                                                ? 'border-teal-600 ring-2 ring-teal-500/20 shadow-md cursor-wait'
+                                                : isAnyOpening
+                                                ? 'border-slate-200 opacity-50 pointer-events-none'
+                                                : 'border-slate-200 hover:border-teal-500 hover:shadow-md cursor-pointer'
+                                        }`}
+                                    >
+                                        <div>
+                                            <div className="flex items-center justify-between gap-2 mb-3">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${ev.scope === 'group' ? 'bg-teal-100 text-teal-800' : 'bg-amber-100 text-amber-800'
+                                                        }`}>
+                                                        {ev.scope === 'group' ? 'Group Event' : `Unit: ${troopName || 'Troop'}`}
+                                                    </span>
+                                                    <span className="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">
+                                                        {ev.event_type}
+                                                    </span>
+                                                </div>
+                                                {canEditThisEvent && (
+                                                    <div className="flex items-center gap-1 shrink-0">
+                                                        <button
+                                                            onClick={(e) => { e.stopPropagation(); openEditModal(ev) }}
+                                                            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-teal-800 transition-colors rounded-lg hover:bg-slate-100"
+                                                            title="Edit Event Details"
+                                                        >
+                                                            <Edit className="h-4 w-4" />
+                                                        </button>
+                                                        <button
+                                                            onClick={(e) => { e.stopPropagation(); setDeleteConfirmEvent(ev) }}
+                                                            className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-rose-600 transition-colors rounded-lg hover:bg-rose-50"
+                                                            title="Delete Event"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <h3 className="text-lg font-bold text-slate-900 mb-2">{ev.title}</h3>
+                                            {ev.description && <p className="text-xs text-slate-500 line-clamp-2 mb-4">{ev.description}</p>}
+
+                                            <div className="space-y-1.5 text-xs text-slate-600 mb-4">
+                                                <div className="flex items-center gap-2">
+                                                    <Calendar className="h-3.5 w-3.5 text-teal-700" />
+                                                    <span>{startDateStr}</span>
+                                                </div>
+                                                {ev.location && (
+                                                    <div className="flex items-center gap-2">
+                                                        <MapPin className="h-3.5 w-3.5 text-teal-700" />
+                                                        <span>{ev.location}</span>
+                                                    </div>
+                                                )}
+                                                {leaderStaff && (
+                                                    <div className="flex items-center gap-2">
+                                                        <Users className="h-3.5 w-3.5 text-teal-700" />
+                                                        <span>{ev.event_type === 'camp' ? 'Ka2ed Moukhayyam' : 'Ka2ed Nachat'}: <strong>{leaderStaff}</strong></span>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
 
-                                        <h3 className="text-lg font-bold text-slate-900 mb-2">{ev.title}</h3>
-                                        {ev.description && <p className="text-xs text-slate-500 line-clamp-2 mb-4">{ev.description}</p>}
-
-                                        <div className="space-y-1.5 text-xs text-slate-600 mb-4">
-                                            <div className="flex items-center gap-2">
-                                                <Calendar className="h-3.5 w-3.5 text-teal-700" />
-                                                <span>{startDateStr}</span>
-                                            </div>
-                                            {ev.location && (
-                                                <div className="flex items-center gap-2">
-                                                    <MapPin className="h-3.5 w-3.5 text-teal-700" />
-                                                    <span>{ev.location}</span>
+                                        <div>
+                                            {isThisOpening && (
+                                                <div className="mb-3 py-2 px-3 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center gap-2 text-xs font-bold text-teal-800 animate-pulse">
+                                                    <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
+                                                    <span>Opening Event Workspace…</span>
                                                 </div>
                                             )}
-                                            {leaderStaff && (
-                                                <div className="flex items-center gap-2">
-                                                    <Users className="h-3.5 w-3.5 text-teal-700" />
-                                                    <span>{ev.event_type === 'camp' ? 'Ka2ed Moukhayyam' : 'Ka2ed Nachat'}: <strong>{leaderStaff}</strong></span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        {isThisOpening && (
-                                            <div className="mb-3 py-2 px-3 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center gap-2 text-xs font-bold text-teal-800 animate-pulse">
-                                                <Loader2 className="h-4 w-4 animate-spin text-teal-700" />
-                                                <span>Opening Event Workspace…</span>
+                                            <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                                                <span className="text-slate-500">Scouts: <strong>{presentCount}/{totalParticipants}</strong></span>
+                                                <span className="font-bold text-teal-700">Fee: ${ev.participant_fee}</span>
                                             </div>
-                                        )}
-                                        <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                                            <span className="text-slate-500">Scouts: <strong>{presentCount}/{totalParticipants}</strong></span>
-                                            <span className="font-bold text-teal-700">Fee: ${ev.participant_fee}</span>
                                         </div>
                                     </div>
                                 </div>
                             )
                         })
                     )}
+                </div>
+            )}
+
+            {/* ── CONFIRM DELETE EVENT MODAL (GMAIL-STYLE POPUP) ── */}
+            {deleteConfirmEvent && (
+                <div data-modal="true" className="fixed inset-0 z-[75] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+                    <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] space-y-4 shadow-2xl border border-slate-200">
+                        <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto -mt-1 sm:hidden" />
+                        <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                                <Trash2 className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0">
+                                <h3 className="text-base font-black text-slate-900">Delete Event?</h3>
+                                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                                    Are you sure you want to delete <strong>&ldquo;{deleteConfirmEvent.title}&rdquo;</strong>? This will remove it from the events list and calendar.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex gap-2.5 pt-2">
+                            <button
+                                type="button"
+                                disabled={isDeletingEvent}
+                                onClick={() => setDeleteConfirmEvent(null)}
+                                className="flex-1 min-h-[44px] rounded-xl border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-50 active:scale-95 transition-all"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isDeletingEvent}
+                                onClick={handleDeleteEvent}
+                                className="flex-1 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all"
+                            >
+                                {isDeletingEvent && <Loader2 className="h-4 w-4 animate-spin" />}
+                                <span>{isDeletingEvent ? 'Deleting…' : 'Delete Event'}</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -889,26 +1064,79 @@ export default function EventsManagement({
                                 </div>
                             )}
 
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-700">Start Time</label>
-                                    <input
-                                        type="datetime-local"
-                                        value={startTime}
-                                        onChange={(e) => setStartTime(e.target.value)}
-                                        required
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
-                                    />
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                        Starts *
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <input
+                                            type="date"
+                                            value={startTime.slice(0, 10)}
+                                            onChange={(e) => handleStartDateChange(e.target.value)}
+                                            required
+                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                        />
+                                        <input
+                                            type="time"
+                                            value={startTime.slice(11, 16) || '15:00'}
+                                            onChange={(e) => handleStartTimeChange(e.target.value)}
+                                            required
+                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                        />
+                                    </div>
                                 </div>
+
+                                {/* 1-Tap Duration Quick Chips */}
+                                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">Duration:</span>
+                                    {[
+                                        { label: '+2h', opts: { hours: 2 } },
+                                        { label: '+3h', opts: { hours: 3 } },
+                                        { label: '+5h', opts: { hours: 5 } },
+                                        { label: '2 Days', opts: { days: 1 } },
+                                        { label: '3 Days', opts: { days: 2 } },
+                                    ].map((p) => (
+                                        <button
+                                            key={p.label}
+                                            type="button"
+                                            onClick={() => applyDurationPreset(p.opts)}
+                                            className="min-h-[30px] px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 border border-slate-200 text-xs font-bold text-teal-900 shrink-0 active:scale-95 transition-all"
+                                        >
+                                            {p.label}
+                                        </button>
+                                    ))}
+                                </div>
+
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-700">End Time</label>
-                                    <input
-                                        type="datetime-local"
-                                        value={endTime}
-                                        onChange={(e) => setEndTime(e.target.value)}
-                                        required
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
-                                    />
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                        Ends *
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <input
+                                            type="date"
+                                            value={endTime.slice(0, 10)}
+                                            min={startTime.slice(0, 10) || undefined}
+                                            onChange={(e) => {
+                                                setEndTimeTouched(true)
+                                                const curT = endTime.slice(11, 16) || '17:00'
+                                                setEndTime(e.target.value ? `${e.target.value}T${curT}` : '')
+                                            }}
+                                            required
+                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                        />
+                                        <input
+                                            type="time"
+                                            value={endTime.slice(11, 16) || '17:00'}
+                                            onChange={(e) => {
+                                                setEndTimeTouched(true)
+                                                const curD = endTime.slice(0, 10) || startTime.slice(0, 10) || new Date().toLocaleDateString('en-CA')
+                                                setEndTime(`${curD}T${e.target.value}`)
+                                            }}
+                                            required
+                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                        />
+                                    </div>
                                 </div>
                             </div>
 
@@ -1059,26 +1287,79 @@ export default function EventsManagement({
                                 </div>
                             )}
 
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-700">Start Time</label>
-                                    <input
-                                        type="datetime-local"
-                                        value={startTime}
-                                        onChange={(e) => setStartTime(e.target.value)}
-                                        required
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
-                                    />
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                        Starts *
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <input
+                                            type="date"
+                                            value={startTime.slice(0, 10)}
+                                            onChange={(e) => handleStartDateChange(e.target.value)}
+                                            required
+                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                        />
+                                        <input
+                                            type="time"
+                                            value={startTime.slice(11, 16) || '15:00'}
+                                            onChange={(e) => handleStartTimeChange(e.target.value)}
+                                            required
+                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                        />
+                                    </div>
                                 </div>
+
+                                {/* 1-Tap Duration Quick Chips */}
+                                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">Duration:</span>
+                                    {[
+                                        { label: '+2h', opts: { hours: 2 } },
+                                        { label: '+3h', opts: { hours: 3 } },
+                                        { label: '+5h', opts: { hours: 5 } },
+                                        { label: '2 Days', opts: { days: 1 } },
+                                        { label: '3 Days', opts: { days: 2 } },
+                                    ].map((p) => (
+                                        <button
+                                            key={p.label}
+                                            type="button"
+                                            onClick={() => applyDurationPreset(p.opts)}
+                                            className="min-h-[30px] px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 border border-slate-200 text-xs font-bold text-teal-900 shrink-0 active:scale-95 transition-all"
+                                        >
+                                            {p.label}
+                                        </button>
+                                    ))}
+                                </div>
+
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-700">End Time</label>
-                                    <input
-                                        type="datetime-local"
-                                        value={endTime}
-                                        onChange={(e) => setEndTime(e.target.value)}
-                                        required
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
-                                    />
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                        Ends *
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <input
+                                            type="date"
+                                            value={endTime.slice(0, 10)}
+                                            min={startTime.slice(0, 10) || undefined}
+                                            onChange={(e) => {
+                                                setEndTimeTouched(true)
+                                                const curT = endTime.slice(11, 16) || '17:00'
+                                                setEndTime(e.target.value ? `${e.target.value}T${curT}` : '')
+                                            }}
+                                            required
+                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                        />
+                                        <input
+                                            type="time"
+                                            value={endTime.slice(11, 16) || '17:00'}
+                                            onChange={(e) => {
+                                                setEndTimeTouched(true)
+                                                const curD = endTime.slice(0, 10) || startTime.slice(0, 10) || new Date().toLocaleDateString('en-CA')
+                                                setEndTime(`${curD}T${e.target.value}`)
+                                            }}
+                                            required
+                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                        />
+                                    </div>
                                 </div>
                             </div>
 

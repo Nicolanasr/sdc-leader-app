@@ -28,6 +28,7 @@ export default async function EventsPage() {
     'amin_sandou2_group',
     'amin_tejhizet_group',
     'mas2oul_toswir',
+    'mas2oul_nachatet',
     'mas2oul_mounet',
     'ka2ed_idare',
     'ka2ed_fer2a',

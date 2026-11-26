@@ -381,6 +381,40 @@ const ROLE_GUIDES: RoleGuide[] = [
     ],
   },
   {
+    id: 'mas2oul_nachatet',
+    title: 'Responsable Activités (Mas2oul Nachatet)',
+    titleAr: 'مسؤول النشاطات',
+    badge: 'Activities',
+    scope: 'Full Event & Camp Management Across All Group Events',
+    summary:
+      'Coordinates and edits all group and unit events/camps: event details, staff hierarchy & custom roles, Mahemm/youth duties, scout participant rosters, event budgets/fees, Drive documents, and event deletion.',
+    access: [
+      { module: 'Events & Camps', level: 'full', note: 'Create, edit all details, delete events (swipe left on mobile), manage Staff Roles, Mahemm/Duties, Roster & CSV Export, Fees/Expenses & Drive Docs' },
+      { module: 'Library & Archive', level: 'full', note: 'Browse group resources & Event Media Archive' },
+      { module: 'Leaders / Communications / Pantry / Gear', level: 'none', note: 'Restricted unless another role is also assigned' },
+    ],
+    workflows: [
+      {
+        title: 'Edit All Details of an Event',
+        where: 'Bottom Nav → Events → Open Event',
+        steps: [
+          'Open any event to manage Staff Hierarchy (including custom roles & multiple assignees), Mahemm/Youth Duties (Kawkabe, Khedmet Eddes, Chorale), Scout Roster & Attendance, Budget/Fees, and Google Drive Documents.',
+          'Use the Edit icon on an event card to update title, dates, location, or fee.',
+        ],
+      },
+      {
+        title: 'Delete an Event (Mobile Swipe)',
+        where: 'Bottom Nav → Events',
+        steps: [
+          'Swipe left on any event card (like Gmail) or tap the Trash icon, then confirm in the popup dialog.',
+        ],
+      },
+    ],
+    tips: [
+      'Use the Search bar (supports English, Arabic, and Arabizi like "eftiteh") and From/To date filters to find any event quickly.',
+    ],
+  },
+  {
     id: 'mas2oul_toswir',
     title: 'Responsable Média (Media & Photography)',
     titleAr: 'مسؤول الإعلام والتصوير',

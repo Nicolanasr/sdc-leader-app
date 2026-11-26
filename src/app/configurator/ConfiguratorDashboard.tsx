@@ -860,6 +860,7 @@ export default function ConfiguratorDashboard({
                         <option value="amin_sandou2_group">Amin Sandou2 (Group Treasurer)</option>
                         <option value="amin_tejhizet_group">Amin Tejhizet (Group Quartermaster)</option>
                         <option value="mas2oul_toswir">Mas2oul Toswir (Media)</option>
+                        <option value="mas2oul_nachatet">Mas2oul Nachatet (Activities)</option>
                         <option value="mas2oul_mounet">Mas2oul Mounet (Supplies)</option>
                         <option value="ka2ed_idare">Ka2ed Idare (Council)</option>
                         <option value="ka2ed_fer2a">Ka2ed Fer2a (Troop Leader)</option>

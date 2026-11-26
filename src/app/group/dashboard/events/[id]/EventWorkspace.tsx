@@ -776,18 +776,20 @@ export default function EventWorkspace({
     }
 
     // ── Role & Permission Scoping ────────────────────────────────────────────────
-    const isMember = currentRole === 'scout_member'
-    const isGroupLeader = !isMember && ['chef_groupe', 'assistant_chef_groupe', 'configurator'].includes(currentRole)
-    const isGroupAdmin = !isMember && ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'].includes(currentRole)
-    const isGroupPantryOwner = !isMember && ['amin_mounet_group', 'mas2oul_mounet'].includes(currentRole)
-    const isGroupQuartermaster = !isMember && (currentRole === 'amin_tejhizet_group' || isGroupLeader)
+    const allUserRoles = Array.from(new Set([currentRole, ...(roles || [])].filter(Boolean)))
+    const isMember = currentRole === 'scout_member' && allUserRoles.length === 1
+    const isGroupLeader = !isMember && allUserRoles.some((r) => ['chef_groupe', 'assistant_chef_groupe', 'configurator'].includes(r))
+    const isMas2oulNachatet = !isMember && allUserRoles.includes('mas2oul_nachatet')
+    const isGroupAdmin = !isMember && allUserRoles.some((r) => ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'mas2oul_nachatet', 'configurator'].includes(r))
+    const isGroupPantryOwner = !isMember && allUserRoles.some((r) => ['amin_mounet_group', 'mas2oul_mounet'].includes(r))
+    const isGroupQuartermaster = !isMember && (allUserRoles.includes('amin_tejhizet_group') || isGroupLeader)
 
     const userAssignedRoles = (eventItem.event_staff || [])
         .filter((s) => s.profile_id === userProfileId)
         .map((s) => s.event_role)
 
     const isEventLeader = userAssignedRoles.includes('ka2ed_mouskhayyam') || userAssignedRoles.includes('mousa3ed_ka2ed_mouskhayyam')
-    const canEditEvent = isGroupLeader || isEventLeader
+    const canEditEvent = isGroupLeader || isMas2oulNachatet || isEventLeader
     const canManageEventRoles = canEditEvent || isGroupAdmin
     const isCampLeader = canEditEvent
 
@@ -5017,18 +5019,39 @@ export default function EventWorkspace({
                                 </div>
                             </div>
 
-                            <div className="flex gap-3 pt-4 border-t border-slate-100">
+                            <div className="flex gap-2.5 pt-4 border-t border-slate-100">
+                                <button
+                                    type="button"
+                                    disabled={loading}
+                                    onClick={async () => {
+                                        if (!confirm(`Delete "${eventItem.title}"? This will remove it from the events list.`)) return
+                                        setLoading(true)
+                                        const { error } = await supabase.from('events').update({ is_deleted: true }).eq('id', eventItem.id)
+                                        if (error) {
+                                            setLoading(false)
+                                            showStatus(error.message, 'error')
+                                            return
+                                        }
+                                        router.push('/group/dashboard/events')
+                                        router.refresh()
+                                    }}
+                                    className="px-3.5 py-2.5 min-h-[42px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shrink-0"
+                                    title="Delete Event"
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                    <span className="hidden sm:inline">Delete</span>
+                                </button>
                                 <button
                                     type="button"
                                     onClick={() => setIsEditEventModalOpen(false)}
-                                    className="flex-1 py-2 border border-slate-300 rounded-xl text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+                                    className="flex-1 min-h-[42px] py-2 border border-slate-300 rounded-xl text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="flex-1 py-2 bg-teal-700 hover:bg-teal-600 text-white rounded-xl text-xs font-bold shadow disabled:bg-slate-300 transition-colors flex items-center justify-center gap-1.5"
+                                    className="flex-[1.5] min-h-[42px] py-2 bg-teal-700 hover:bg-teal-600 text-white rounded-xl text-xs font-bold shadow disabled:bg-slate-300 transition-colors flex items-center justify-center gap-1.5"
                                 >
                                     {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                                     <span>{loading ? 'Saving Changes…' : 'Save Changes'}</span>

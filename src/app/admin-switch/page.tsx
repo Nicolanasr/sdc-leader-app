@@ -20,6 +20,7 @@ const ROLE_DISPLAY_NAMES: Record<string, string> = {
   mas2oul_mounet: 'Responsable Mounet (مسؤول المؤونة)',
   amin_mounet_group: 'Responsable Mounet (مسؤول المؤونة)',
   mas2oul_toswir: 'Responsable Média (مسؤول الإعلام)',
+  mas2oul_nachatet: 'Responsable Activités (مسؤول النشاطات)',
   ka2ed_idare: 'Chef Administratif (القائد الإداري)',
   ka2ed_fer2a: 'Chef d’Unité (قائد الوحدة)',
   mouse3ed_ka2ed_fer2a: 'Assistant Chef d’Unité (مساعد قائد الوحدة)',

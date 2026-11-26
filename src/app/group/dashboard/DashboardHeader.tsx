@@ -19,6 +19,7 @@ const ROLE_LABELS: Record<string, string> = {
   amin_sandou2_group: 'Trésorier du Groupe (أمين صندوق الفوج)',
   amin_tejhizet_group: 'Commissaire au matériel (أمين التجهيزات)',
   mas2oul_toswir: 'Responsable Médias / Communication',
+  mas2oul_nachatet: 'Responsable Activités (مسؤول النشاطات)',
   mas2oul_mounet: 'Responsable Logistique / Ravitaillement',
   ka2ed_idare: 'Commissaire Administratif',
   configurator: 'Superadmin / Configurator',
