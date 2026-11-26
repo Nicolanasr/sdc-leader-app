@@ -91,6 +91,7 @@ async function seed() {
     { name: 'Group Quartermaster' },
     { name: 'Photographer' },
     { name: 'Supplies Manager' },
+    { name: 'Mas2oul Nachatet' },
     { name: 'Council Member' },
     { name: 'Troop Leader' },
     { name: 'Assistant Troop Leader' },

@@ -47,6 +47,7 @@ INSERT INTO public.responsibilities (id, name) VALUES
     (gen_random_uuid(), 'Group Quartermaster'),
     (gen_random_uuid(), 'Photographer'),
     (gen_random_uuid(), 'Supplies Manager'),
+    (gen_random_uuid(), 'Mas2oul Nachatet'),
     (gen_random_uuid(), 'Council Member'),
     (gen_random_uuid(), 'Troop Leader'),
     (gen_random_uuid(), 'Assistant Troop Leader')

@@ -19,9 +19,13 @@ ALTER TABLE public.roles
     'scout_member'
   ));
 
--- 2. Register the new Mas2oul Nachatet (Activities Leader) role
+-- 2. Register the new Mas2oul Nachatet (Activities Leader) role & responsibility
 INSERT INTO public.roles (name, permission_scope)
 VALUES ('mas2oul_nachatet', 'mas2oul_nachatet')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO public.responsibilities (id, name)
+VALUES (gen_random_uuid(), 'Mas2oul Nachatet')
 ON CONFLICT (name) DO NOTHING;
 
 -- 3. Allow mas2oul_nachatet to manage all events in their group
