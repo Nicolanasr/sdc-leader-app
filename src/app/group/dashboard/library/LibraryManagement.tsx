@@ -257,9 +257,13 @@ export default function LibraryManagement({
   const [formTags, setFormTags] = useState('')
   const [formYear, setFormYear] = useState(new Date().getFullYear().toString())
   const [formFolder, setFormFolder] = useState('')
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false)
+  const [tagSearchInput, setTagSearchInput] = useState('')
+  const [isTagsDropdownOpen, setIsTagsDropdownOpen] = useState(false)
   const [formFile, setFormFile] = useState<File | null>(null)
   const [formFiles, setFormFiles] = useState<File[]>([])
   const [uploadProgress, setUploadProgress] = useState<string | null>(null)
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Edit modal states
@@ -303,6 +307,214 @@ export default function LibraryManagement({
     }
     return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]))
   }, [itemsList, selectedYear])
+
+  const allExistingFolders = useMemo(() => {
+    const set = new Set<string>([
+      'تعاميم ادارية',
+      'دعوات واعلانات',
+      'مقررات الهيئة الادارية',
+      'دراسات وتدريب',
+      'مراسيم وصلوات',
+      'أناشيد وأغاني',
+    ])
+    for (const item of itemsList) {
+      if (item.folder_name?.trim()) set.add(item.folder_name.trim())
+    }
+    if (formFolder.trim()) set.add(formFolder.trim())
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
+  }, [itemsList, formFolder])
+
+  const allExistingTags = useMemo(() => {
+    const set = new Set<string>()
+    for (const item of itemsList) {
+      for (const t of item.tags || []) {
+        if (t?.trim()) set.add(t.trim())
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
+  }, [itemsList])
+
+  const selectedTagsList = useMemo(
+    () =>
+      formTags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    [formTags]
+  )
+
+  const toggleFormTag = (tag: string) => {
+    const exists = selectedTagsList.some((t) => t.toLowerCase() === tag.toLowerCase())
+    const next = exists
+      ? selectedTagsList.filter((t) => t.toLowerCase() !== tag.toLowerCase())
+      : [...selectedTagsList, tag]
+    setFormTags(next.join(', '))
+  }
+
+  const addNewFormTag = (raw: string) => {
+    const clean = raw.trim()
+    if (!clean) return
+    if (!selectedTagsList.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setFormTags([...selectedTagsList, clean].join(', '))
+    }
+    setTagSearchInput('')
+  }
+
+  const renderFolderPicker = () => (
+    <div>
+      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+        Folder
+      </label>
+      {isCreatingFolder ? (
+        <div className="flex gap-1.5">
+          <input
+            type="text"
+            placeholder="New folder name..."
+            value={formFolder}
+            onChange={(e) => setFormFolder(e.target.value)}
+            className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl border border-teal-500 focus:outline-none font-bold text-slate-900"
+            autoFocus
+          />
+          <button
+            type="button"
+            onClick={() => setIsCreatingFolder(false)}
+            className="px-2.5 py-2 text-[11px] font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0"
+          >
+            Done
+          </button>
+        </div>
+      ) : (
+        <select
+          value={formFolder}
+          onChange={(e) => {
+            if (e.target.value === '__create_new__') {
+              setFormFolder('')
+              setIsCreatingFolder(true)
+            } else {
+              setFormFolder(e.target.value)
+            }
+          }}
+          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-bold text-slate-700 focus:outline-none focus:border-teal-700"
+        >
+          <option value="">-- No Folder --</option>
+          {allExistingFolders.map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+          <option value="__create_new__">+ Create New Folder...</option>
+        </select>
+      )}
+    </div>
+  )
+
+  const renderTagsPicker = () => {
+    const filteredTagOptions = allExistingTags.filter(
+      (t) => !tagSearchInput.trim() || matchesLebaneseSearch(t, tagSearchInput)
+    )
+    const exactMatch = allExistingTags.some(
+      (t) => t.toLowerCase() === tagSearchInput.trim().toLowerCase()
+    )
+
+    return (
+      <div className="relative">
+        <label className="block text-[11px] font-bold text-slate-700 mb-1">
+          Tags (Select existing or add new)
+        </label>
+
+        {selectedTagsList.length > 0 && (
+          <div className="flex flex-wrap gap-1 mb-1.5">
+            {selectedTagsList.map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-50 text-teal-900 border border-teal-200 text-[11px] font-bold"
+              >
+                <span>#{tag}</span>
+                <button
+                  type="button"
+                  onClick={() => toggleFormTag(tag)}
+                  className="text-teal-700 hover:text-rose-600"
+                  aria-label={`Remove ${tag}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setIsTagsDropdownOpen((v) => !v)}
+          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-left font-bold text-slate-700 hover:border-teal-700 flex items-center justify-between"
+        >
+          <span className="truncate">
+            {selectedTagsList.length > 0
+              ? `${selectedTagsList.length} tag(s) selected — click to edit`
+              : 'Select existing tags...'}
+          </span>
+          <span className="text-[10px] text-slate-400">{isTagsDropdownOpen ? '▲' : '▼'}</span>
+        </button>
+
+        {isTagsDropdownOpen && (
+          <div className="mt-1.5 rounded-xl border border-slate-200 bg-white shadow-lg p-2 space-y-2">
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                placeholder="Filter tags or type a new tag..."
+                value={tagSearchInput}
+                onChange={(e) => setTagSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    if (tagSearchInput.trim()) addNewFormTag(tagSearchInput)
+                  }
+                }}
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-teal-700"
+              />
+              {tagSearchInput.trim() && !exactMatch && (
+                <button
+                  type="button"
+                  onClick={() => addNewFormTag(tagSearchInput)}
+                  className="px-2.5 py-1.5 rounded-lg bg-teal-800 text-white text-[11px] font-bold shrink-0 hover:bg-teal-900"
+                >
+                  + Add
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-36 overflow-y-auto flex flex-wrap gap-1.5 pt-1">
+              {filteredTagOptions.length === 0 ? (
+                <p className="text-[11px] text-slate-400 px-1 py-1">
+                  No matching tags.{tagSearchInput.trim() ? ' Click "+ Add" to create it.' : ''}
+                </p>
+              ) : (
+                filteredTagOptions.map((tag) => {
+                  const isSelected = selectedTagsList.some(
+                    (t) => t.toLowerCase() === tag.toLowerCase()
+                  )
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleFormTag(tag)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                        isSelected
+                          ? 'bg-teal-800 text-white border-teal-800'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {isSelected ? '✓ ' : ''}#{tag}
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   // Filtered items
   const filteredItems = useMemo(() => {
@@ -379,6 +591,54 @@ export default function LibraryManagement({
     setTimeout(() => setCopiedLyrics(false), 2000)
   }
 
+  const uploadFormDataWithProgress = (
+    url: string,
+    fd: FormData,
+    onPercent: (pct: number) => void
+  ): Promise<any> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', url)
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          onPercent(Math.min(100, Math.round((ev.loaded / ev.total) * 100)))
+        }
+      }
+      xhr.onload = () => {
+        try {
+          const data = JSON.parse(xhr.responseText || '{}')
+          if (xhr.status >= 200 && xhr.status < 300 && !data.error) {
+            onPercent(100)
+            resolve(data)
+          } else {
+            reject(new Error(data.error || `Upload failed (${xhr.status})`))
+          }
+        } catch {
+          reject(new Error(`Invalid server response (${xhr.status})`))
+        }
+      }
+      xhr.onerror = () => reject(new Error('Network error during upload'))
+      xhr.send(fd)
+    })
+
+  const renderUploadProgressBar = () => {
+    if (!isSubmitting || uploadPercent === null) return null
+    return (
+      <div className="space-y-1.5 rounded-xl bg-teal-50/70 border border-teal-200/80 p-2.5">
+        <div className="flex items-center justify-between text-[11px] font-bold text-teal-900">
+          <span className="truncate">{uploadProgress || 'Uploading file...'}</span>
+          <span className="shrink-0 ml-2 tabular-nums">{uploadPercent}%</span>
+        </div>
+        <div className="w-full h-2 rounded-full bg-teal-100 overflow-hidden">
+          <div
+            className="h-full bg-teal-700 transition-all duration-150 ease-out rounded-full"
+            style={{ width: `${uploadPercent}%` }}
+          />
+        </div>
+      </div>
+    )
+  }
+
   // Handle Upload (supports single file, batch multi-file, or URL)
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -396,13 +656,15 @@ export default function LibraryManagement({
 
     setIsSubmitting(true)
     setUploadProgress(null)
+    setUploadPercent(0)
     try {
       if (uploadType === 'file' && filesToUpload.length > 1) {
         const uploadedItems: ArchiveItem[] = []
         for (let idx = 0; idx < filesToUpload.length; idx++) {
           const f = filesToUpload[idx]
           const inferred = inferArchiveMetadataFromFilename(f.name)
-          setUploadProgress(`Uploading ${idx + 1} / ${filesToUpload.length}: ${inferred.title}...`)
+          setUploadProgress(`Uploading ${idx + 1} / ${filesToUpload.length}: ${inferred.title}`)
+          setUploadPercent(Math.round((idx / filesToUpload.length) * 100))
 
           const fd = new FormData()
           fd.append('title', inferred.title)
@@ -416,16 +678,16 @@ export default function LibraryManagement({
           fd.append('folderName', formFolder.trim() || inferred.folder)
           fd.append('file', f)
 
-          const res = await fetch('/api/group/library/upload', { method: 'POST', body: fd })
-          const data = await res.json()
-          if (!res.ok || data.error) {
-            throw new Error(`Failed on "${f.name}": ${data.error || 'Upload error'}`)
-          }
+          const data = await uploadFormDataWithProgress('/api/group/library/upload', fd, (filePct) => {
+            const overall = Math.round(((idx + filePct / 100) / filesToUpload.length) * 100)
+            setUploadPercent(overall)
+          })
           uploadedItems.push(data.item)
         }
         setItemsList((prev) => [...uploadedItems.reverse(), ...prev])
         setStatusMessage({ text: `${uploadedItems.length} resources added to library!`, type: 'success' })
       } else {
+        setUploadProgress(filesToUpload[0] ? `Uploading ${filesToUpload[0].name}` : 'Saving resource...')
         const fd = new FormData()
         fd.append('title', formTitle)
         fd.append('description', formDescription)
@@ -446,15 +708,7 @@ export default function LibraryManagement({
           fd.append('file', filesToUpload[0])
         }
 
-        const res = await fetch('/api/group/library/upload', {
-          method: 'POST',
-          body: fd,
-        })
-
-        const data = await res.json()
-        if (!res.ok || data.error) {
-          throw new Error(data.error || 'Failed to upload resource.')
-        }
+        const data = await uploadFormDataWithProgress('/api/group/library/upload', fd, setUploadPercent)
 
         setItemsList((prev) => [data.item, ...prev])
         setStatusMessage({ text: 'Resource added to library!', type: 'success' })
@@ -472,15 +726,20 @@ export default function LibraryManagement({
       setFormTags('')
       setFormYear(new Date().getFullYear().toString())
       setFormFolder('')
+      setIsCreatingFolder(false)
+      setTagSearchInput('')
+      setIsTagsDropdownOpen(false)
       setFormFile(null)
       setFormFiles([])
       setUploadProgress(null)
+      setUploadPercent(null)
     } catch (err: any) {
       console.error('[Library Upload Error]:', err)
       setStatusMessage({ text: err?.message || 'Error uploading file.', type: 'error' })
     } finally {
       setIsSubmitting(false)
       setUploadProgress(null)
+      setUploadPercent(null)
       setTimeout(() => setStatusMessage(null), 5000)
     }
   }
@@ -499,6 +758,9 @@ export default function LibraryManagement({
     setFormTags((item.tags || []).join(', '))
     setFormYear(item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4))
     setFormFolder(item.folder_name || '')
+    setIsCreatingFolder(false)
+    setTagSearchInput('')
+    setIsTagsDropdownOpen(false)
     setFormFile(null)
   }
 
@@ -508,6 +770,8 @@ export default function LibraryManagement({
     if (!editingItem || !formTitle.trim()) return
 
     setIsSubmitting(true)
+    setUploadProgress(formFile ? `Uploading ${formFile.name}` : 'Saving changes...')
+    setUploadPercent(0)
     try {
       const fd = new FormData()
       fd.append('itemId', editingItem.id)
@@ -526,15 +790,7 @@ export default function LibraryManagement({
       if (formChords) fd.append('chordsText', formChords)
       if (formFile) fd.append('file', formFile)
 
-      const res = await fetch('/api/group/library/update', {
-        method: 'POST',
-        body: fd,
-      })
-
-      const data = await res.json()
-      if (!res.ok || data.error) {
-        throw new Error(data.error || 'Failed to update resource.')
-      }
+      const data = await uploadFormDataWithProgress('/api/group/library/update', fd, setUploadPercent)
 
       setItemsList((prev) =>
         prev.map((i) => (i.id === editingItem.id ? { ...i, ...data.item } : i))
@@ -546,6 +802,8 @@ export default function LibraryManagement({
       setStatusMessage({ text: err?.message || 'Error updating resource.', type: 'error' })
     } finally {
       setIsSubmitting(false)
+      setUploadProgress(null)
+      setUploadPercent(null)
       setTimeout(() => setStatusMessage(null), 4000)
     }
   }
@@ -912,56 +1170,71 @@ export default function LibraryManagement({
         ) : archiveView === 'library' ? (
         <>
         {/* ── SEARCH & FILTER BAR ── */}
-        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
-            {/* Search Input */}
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search title, folder, year (2026), Arabic or Franco..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-medium"
-              />
-            </div>
-
-            {/* Year Selector */}
-            {libraryYears.length > 0 && (
-              <div className="sm:w-36 shrink-0">
-                <select
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 focus:outline-none focus:border-teal-700"
-                >
-                  <option value="all">All Years</option>
-                  {libraryYears.map((yr) => (
-                    <option key={yr} value={yr}>
-                      Year: {yr}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Troop / Unit Dropdown Selector */}
-            <div className="sm:w-56 shrink-0">
-              <select
-                value={selectedBranch}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-                className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 focus:outline-none focus:border-teal-700"
+        <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-xs space-y-2.5">
+          {/* Search Input */}
+          <div className="relative">
+            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search title, folder, year (2026), Arabic or Franco..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-medium"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700"
               >
-                {branchOptions.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
-          {/* Category Horizontal Segmented Scroll */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-1 scrollbar-none border-t border-slate-100">
+          {/* Compact Dropdown Row: Year • Folder • Unit */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 focus:outline-none focus:border-teal-700"
+            >
+              <option value="all">All Years</option>
+              {libraryYears.map((yr) => (
+                <option key={yr} value={yr}>
+                  {yr}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedFolder}
+              onChange={(e) => setSelectedFolder(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 focus:outline-none focus:border-teal-700"
+            >
+              <option value="all">All Folders ({libraryFolders.length})</option>
+              {libraryFolders.map(([folder, count]) => (
+                <option key={folder} value={folder}>
+                  {folder} ({count})
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedBranch}
+              onChange={(e) => setSelectedBranch(e.target.value)}
+              className="col-span-2 sm:col-span-1 w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 focus:outline-none focus:border-teal-700"
+            >
+              {branchOptions.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Category Horizontal Segmented Scroll (non-empty + All) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pt-1.5 pb-0.5 scrollbar-none border-t border-slate-100">
             {CATEGORIES.map((cat) => {
               const Icon = cat.icon
               const count =
@@ -969,12 +1242,14 @@ export default function LibraryManagement({
                   ? itemsList.length
                   : itemsList.filter((i) => i.category === cat.id).length
 
+              if (cat.id !== 'all' && count === 0 && selectedCategory !== cat.id) return null
+
               return (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 active:scale-95 ${
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 active:scale-95 ${
                     selectedCategory === cat.id
                       ? 'bg-slate-900 text-white shadow-xs'
                       : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/60'
@@ -993,70 +1268,6 @@ export default function LibraryManagement({
               )
             })}
           </div>
-
-          {/* Clickable Folders & Year Quick Strip */}
-          {(libraryYears.length > 1 || libraryFolders.length > 0) && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-              {libraryYears.length > 1 && (
-                <div className="flex items-center gap-1 mr-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedYear('all')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                      selectedYear === 'all' ? 'bg-teal-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                  >
-                    All Years
-                  </button>
-                  {libraryYears.map((yr) => (
-                    <button
-                      key={yr}
-                      type="button"
-                      onClick={() => setSelectedYear(selectedYear === yr ? 'all' : yr)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                        selectedYear === yr ? 'bg-teal-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {yr}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {libraryFolders.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFolder('all')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors ${
-                      selectedFolder === 'all'
-                        ? 'bg-amber-600 text-white'
-                        : 'bg-amber-50 text-amber-900 border border-amber-200/70 hover:bg-amber-100'
-                    }`}
-                  >
-                    <FolderArchive className="h-3 w-3" />
-                    <span>All Folders</span>
-                  </button>
-                  {libraryFolders.map(([folder, count]) => (
-                    <button
-                      key={folder}
-                      type="button"
-                      onClick={() => setSelectedFolder(selectedFolder === folder ? 'all' : folder)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors ${
-                        selectedFolder === folder
-                          ? 'bg-amber-600 text-white'
-                          : 'bg-amber-50/70 text-amber-900 border border-amber-200/60 hover:bg-amber-100'
-                      }`}
-                    >
-                      <FolderArchive className="h-3 w-3 shrink-0" />
-                      <span>{folder}</span>
-                      <span className="opacity-75 text-[10px]">({count})</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* ── RESOURCES LIST / GRID (Mobile Native Feel) ── */}
@@ -1082,20 +1293,20 @@ export default function LibraryManagement({
                   className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-sm transition-all p-3.5 flex flex-col justify-between gap-3 active:scale-[0.99]"
                 >
                   <div className="space-y-2">
-                    {/* Header Badges */}
+                    {/* Header Meta Line */}
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-lg bg-teal-50 text-teal-900 border border-teal-200/60 truncate">
-                          {item.category.replace('_', ' ')}
-                        </span>
-                        {(item.document_year || item.created_at) && (
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 shrink-0">
-                            {item.document_year || item.created_at.slice(0, 4)}
-                          </span>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => item.folder_name && setSelectedFolder(item.folder_name)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-900 bg-teal-50/80 px-2 py-0.5 rounded-lg border border-teal-200/50 truncate"
+                      >
+                        <FolderArchive className="h-3 w-3 text-teal-700 shrink-0" />
+                        <span className="truncate">{item.folder_name || item.category.replace(/_/g, ' ')}</span>
+                        <span className="text-slate-400">•</span>
+                        <span className="text-slate-600 shrink-0">{item.document_year || item.created_at.slice(0, 4)}</span>
+                      </button>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 shrink-0">
                         {item.branch_scope !== 'all' && (
                           <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                             {item.branch_scope}
@@ -1105,7 +1316,7 @@ export default function LibraryManagement({
                         {item.media_type === 'audio' && (
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 flex items-center gap-0.5">
                             <Headphones className="h-2.5 w-2.5" />
-                            <span>MP3</span>
+                            <span>Audio</span>
                           </span>
                         )}
                         {item.media_type === 'youtube' && (
@@ -1125,17 +1336,7 @@ export default function LibraryManagement({
 
                     {/* Title & Author */}
                     <div>
-                      {item.folder_name && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedFolder(item.folder_name || 'all')}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200/70 mb-1"
-                        >
-                          <FolderArchive className="h-2.5 w-2.5" />
-                          <span>{item.folder_name}</span>
-                        </button>
-                      )}
-                      <h3 className="font-bold text-slate-900 text-sm leading-snug line-clamp-2">
+                      <h3 dir="auto" className="font-bold text-slate-900 text-sm leading-snug line-clamp-2">
                         {item.title}
                       </h3>
                       {item.author_composer && (
@@ -1147,18 +1348,18 @@ export default function LibraryManagement({
 
                     {/* Description preview */}
                     {item.description && (
-                      <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                        {item.description}
+                      <p dir="auto" className="text-xs text-slate-500 line-clamp-1 leading-relaxed">
+                        {item.description.split('| File:')[0].trim()}
                       </p>
                     )}
 
                     {/* Tags */}
                     {item.tags && item.tags.length > 0 && (
-                      <div className="flex items-center gap-1 flex-wrap pt-0.5">
+                      <div className="flex items-center gap-1 flex-wrap">
                         {item.tags.slice(0, 3).map((tag, idx) => (
                           <span
                             key={idx}
-                            className="text-[9px] font-semibold bg-slate-50 text-slate-500 px-1.5 py-0.2 rounded border border-slate-100"
+                            className="text-[10px] font-semibold bg-slate-50 text-slate-500 px-1.5 py-0.5 rounded border border-slate-100"
                           >
                             #{tag}
                           </span>
@@ -1720,34 +1921,7 @@ export default function LibraryManagement({
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Folder (Pick or Create New)
-                    </label>
-                    <input
-                      type="text"
-                      list="library-folders-list"
-                      placeholder="e.g. تعاميم ادارية"
-                      value={formFolder}
-                      onChange={(e) => setFormFolder(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-bold text-slate-900"
-                    />
-                    <datalist id="library-folders-list">
-                      {Array.from(
-                        new Set([
-                          'تعاميم ادارية',
-                          'دعوات واعلانات',
-                          'مقررات الهيئة الادارية',
-                          'دراسات وتدريب',
-                          'مراسيم وصلوات',
-                          'أناشيد وأغاني',
-                          ...libraryFolders.map(([f]) => f),
-                        ])
-                      ).map((f) => (
-                        <option key={f} value={f} />
-                      ))}
-                    </datalist>
-                  </div>
+                  {renderFolderPicker()}
                 </div>
 
                 {/* Category & Branch Scope */}
@@ -1884,18 +2058,9 @@ export default function LibraryManagement({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Tags (comma separated)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="promesse, veillée, noeuds"
-                    value={formTags}
-                    onChange={(e) => setFormTags(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-medium"
-                  />
-                </div>
+                {renderTagsPicker()}
+
+                {renderUploadProgressBar()}
 
                 {/* Actions */}
                 <div className="pt-2 border-t border-slate-100 flex gap-2">
@@ -1996,19 +2161,7 @@ export default function LibraryManagement({
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Folder
-                    </label>
-                    <input
-                      type="text"
-                      list="library-folders-list"
-                      placeholder="e.g. تعاميم ادارية"
-                      value={formFolder}
-                      onChange={(e) => setFormFolder(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-bold text-slate-900"
-                    />
-                  </div>
+                  {renderFolderPicker()}
                 </div>
 
                 {/* Category & Branch Scope */}
@@ -2120,17 +2273,9 @@ export default function LibraryManagement({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Tags (comma separated)
-                  </label>
-                  <input
-                    type="text"
-                    value={formTags}
-                    onChange={(e) => setFormTags(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-medium"
-                  />
-                </div>
+                {renderTagsPicker()}
+
+                {renderUploadProgressBar()}
 
                 {/* Actions */}
                 <div className="pt-2 border-t border-slate-100 flex gap-2">

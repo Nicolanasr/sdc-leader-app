@@ -9,6 +9,9 @@ const withPWA = withPWAInit({
 });
 
 const nextConfig: NextConfig = {
+  experimental: {
+    proxyClientMaxBodySize: '60mb',
+  },
   transpilePackages: [
     '@fullcalendar/common',
     '@fullcalendar/core',
