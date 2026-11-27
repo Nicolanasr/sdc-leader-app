@@ -49,6 +49,8 @@ export default async function LeadersDirectoryPage() {
       id,
       full_name,
       email,
+      phone_number,
+      whatsapp_number,
       rank,
       member_id,
       members:member_id (
@@ -79,6 +81,8 @@ export default async function LeadersDirectoryPage() {
     profileId: prof.id,
     fullName: prof.full_name || 'Unknown',
     email: prof.email || 'N/A',
+    phoneNumber: prof.phone_number || null,
+    whatsappNumber: prof.whatsapp_number || null,
     rank: prof.rank || 'N/A',
     memberId: prof.member_id || null,
     linkedMember: prof.members || null,

@@ -11,6 +11,7 @@ import {
     Link2, FolderOpen, Image as ImageIcon, Download
 } from 'lucide-react'
 import { downloadCsv } from '@/utils/exportCsv'
+import { matchesLebaneseSearch } from '@/utils/arabicSearch'
 import DashboardShell from '../../DashboardShell'
 import DashboardSidebar from '../../DashboardSidebar'
 import {
@@ -1005,6 +1006,7 @@ export default function EventWorkspace({
 
     // ── Roster Section Filtering & Splitting ────────────────────────────────────
     const [sectionFilter, setSectionFilter] = useState<string>('all')
+    const [rosterListSearch, setRosterListSearch] = useState<string>('')
 
     const participantsGroupedByTroop = useMemo(() => {
         const parts = eventItem.event_participants || []
@@ -1015,6 +1017,10 @@ export default function EventWorkspace({
             const tName = troops.find((t) => t.id === tId)?.name || 'Unassigned Unit'
 
             if (sectionFilter !== 'all' && tId !== sectionFilter) continue
+            if (rosterListSearch.trim()) {
+                const fullName = `${p.members?.first_name || ''} ${p.members?.last_name || ''} ${p.members?.current_rank || ''} ${tName}`
+                if (!matchesLebaneseSearch(fullName, rosterListSearch)) continue
+            }
 
             if (!map[tId]) {
                 map[tId] = { troopName: tName, participants: [] }
@@ -1023,7 +1029,7 @@ export default function EventWorkspace({
         }
 
         return Object.values(map)
-    }, [eventItem.event_participants, troops, sectionFilter])
+    }, [eventItem.event_participants, troops, sectionFilter, rosterListSearch])
 
     // Treasury & Transaction states
     const [isFeeCollectionsOpen, setIsFeeCollectionsOpen] = useState(false)
@@ -3342,6 +3348,27 @@ export default function EventWorkspace({
                         </div>
                     </div>
 
+                    {/* Search Event Participants */}
+                    <div className="relative">
+                        <Search className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+                        <input
+                            type="text"
+                            placeholder="Search participants by name, rank, or unit…"
+                            value={rosterListSearch}
+                            onChange={(e) => setRosterListSearch(e.target.value)}
+                            className="w-full h-10 pl-9 pr-8 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-teal-700"
+                        />
+                        {rosterListSearch && (
+                            <button
+                                type="button"
+                                onClick={() => setRosterListSearch('')}
+                                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        )}
+                    </div>
+
                     {/* Roster Grouped by Troop / Section */}
                     <div className="space-y-6">
 
@@ -4154,7 +4181,7 @@ export default function EventWorkspace({
                                                 className="bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-black px-3 py-1.5 rounded-xl text-xs shadow-2xs transition-all flex items-center gap-1 shrink-0"
                                             >
                                                 <Plus className="h-3.5 w-3.5" />
-                                                <span>+ Meal</span>
+                                                <span>Meal</span>
                                             </button>
                                         </>
                                     )}
@@ -4335,7 +4362,7 @@ export default function EventWorkspace({
                                                                         className="w-full py-2 px-3 rounded-xl bg-teal-800 hover:bg-teal-700 active:scale-95 text-white font-bold text-xs shadow-2xs transition-all flex items-center justify-center gap-1.5"
                                                                     >
                                                                         <Plus className="h-3.5 w-3.5" />
-                                                                        <span>+ Add Meal to Slot</span>
+                                                                        <span>Add Meal to Slot</span>
                                                                     </button>
                                                                 )}
                                                             </div>
@@ -4686,7 +4713,7 @@ export default function EventWorkspace({
                                                                     className="flex-1 py-1.5 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-2xs transition-all flex items-center justify-center gap-1 active:scale-95"
                                                                 >
                                                                     <Plus className="h-3.5 w-3.5" />
-                                                                    <span>+ To Shopping ({Math.round(remainingToBuy * 10) / 10} {item.unit})</span>
+                                                                    <span>To Shopping ({Math.round(remainingToBuy * 10) / 10} {item.unit})</span>
                                                                 </button>
                                                             )
                                                         )}
@@ -4937,9 +4964,14 @@ export default function EventWorkspace({
                                         className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
                                     >
                                         <option value="camp">⛺ Camp (مخيم)</option>
+                                        <option value="2eddes">⛪ 2eddes / Mass (قدّاس)</option>
+                                        <option value="meeting">📋 Meeting (اجتماع)</option>
                                         <option value="hike">🥾 Hike (نشاط خلاء / مسير)</option>
                                         <option value="activity">🎯 General Activity (نشاط)</option>
-                                        <option value="training">🏅 Training Course (دراسة / دراسة أطراس)</option>
+                                        <option value="ceremony">⚜️ Ceremony / Promise (احتفال / وعد)</option>
+                                        <option value="training">🏅 Training Course (دراسة)</option>
+                                        <option value="service">🤝 Service / Khedme (خدمة عامة)</option>
+                                        <option value="outing">🌲 Outing (خرجة / نزهة)</option>
                                     </select>
                                 </div>
 

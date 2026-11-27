@@ -919,7 +919,7 @@ export default function PlannerManagement({
                   className="bg-teal-800 hover:bg-teal-700 active:scale-95 text-white font-bold px-3 py-1.5 rounded-xl text-xs shadow-2xs transition-all flex items-center gap-1"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>+ Canevas</span>
+                  <span>Canevas</span>
                 </button>
               </>
             )}

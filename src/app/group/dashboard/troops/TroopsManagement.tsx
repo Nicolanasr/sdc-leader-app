@@ -55,7 +55,22 @@ export default function TroopsManagement({
   const [editSectionTypeId, setEditSectionTypeId] = useState('')
 
   const [loading, setLoading] = useState(false)
+  const [deleteConfirmTroop, setDeleteConfirmTroop] = useState<Troop | null>(null)
+  const [swipeState, setSwipeState] = useState<{
+    id: string
+    startX: number
+    startY: number
+    offsetX: number
+    locked?: 'h' | 'v'
+  } | null>(null)
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
+
+  const openEditTroop = (troop: Troop) => {
+    setEditingTroop(troop)
+    setEditTroopName(troop.name)
+    setEditSectionTypeId(troop.section_type_id || '')
+    setShowEditModal(true)
+  }
 
   const showStatus = (text: string, type: 'success' | 'error') => {
     setStatusMessage({ text, type })
@@ -104,17 +119,18 @@ export default function TroopsManagement({
     }
   }
 
-  // Delete Troop
-  const handleDeleteTroop = async (troop: Troop) => {
-    if (!confirm(`Are you sure you want to delete "${troop.name}"?`)) return
+  // Delete Troop (confirmed via modal)
+  const confirmDeleteTroop = async () => {
+    if (!deleteConfirmTroop) return
     setLoading(true)
-    const { error } = await supabase.from('troops').delete().eq('id', troop.id)
+    const { error } = await supabase.from('troops').delete().eq('id', deleteConfirmTroop.id)
     setLoading(false)
     if (error) {
       showStatus(error.message, 'error')
     } else {
-      setTroops((prev) => prev.filter((t) => t.id !== troop.id))
-      showStatus('Troop unit deleted successfully.', 'success')
+      setTroops((prev) => prev.filter((t) => t.id !== deleteConfirmTroop.id))
+      showStatus(`Troop "${deleteConfirmTroop.name}" deleted successfully.`, 'success')
+      setDeleteConfirmTroop(null)
     }
   }
 
@@ -149,7 +165,10 @@ export default function TroopsManagement({
     }
   }
 
-  const canManage = currentRole === 'chef_groupe' || currentRole === 'amin_serr_group'
+  const allUserRoles = Array.from(new Set([currentRole, ...(roles || [])].filter(Boolean)))
+  const canManage = allUserRoles.some((r) =>
+    ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'].includes(r)
+  )
 
   return (
     <DashboardShell groupName={groupName} currentRole={currentRole} roles={roles} userName={userName}>
@@ -206,46 +225,155 @@ export default function TroopsManagement({
                 {troops.length === 0 ? (
                   <div className="p-6 text-center text-slate-400 text-xs">No units or troops defined yet.</div>
                 ) : (
-                  troops.map((troop) => (
-                    <div key={troop.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 hover:bg-slate-50/50 transition-colors">
-                      <div className="min-w-0">
-                        <h4 className="font-bold text-slate-900 text-sm">{troop.name}</h4>
-                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">ID: {troop.id.slice(0, 8)}...</p>
-                      </div>
-                      <div className="flex items-center justify-between w-full sm:w-auto gap-2.5">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 text-teal-800 border border-teal-100">
-                          {troop.sectionName}
-                        </span>
+                  troops.map((troop) => {
+                    const activeSwipeX = swipeState?.id === troop.id ? swipeState.offsetX : 0
+                    return (
+                      <div key={troop.id} className="relative overflow-hidden">
+                        {/* Gmail-style Dual Swipe Backdrop (Right = Edit, Left = Delete) */}
                         {canManage && (
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => {
-                                setEditingTroop(troop)
-                                setEditTroopName(troop.name)
-                                setEditSectionTypeId(troop.section_type_id || '')
-                                setShowEditModal(true)
-                              }}
-                              className="p-1.5 text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-lg transition-colors"
-                              title="Edit Troop Unit"
+                          <div className="absolute inset-0 flex items-center justify-between pointer-events-none">
+                            <div
+                              className={`h-full flex items-center px-5 bg-teal-700 text-white transition-opacity ${
+                                activeSwipeX > 10 ? 'opacity-100' : 'opacity-0'
+                              }`}
                             >
-                              <Edit className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteTroop(troop)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                              title="Delete Troop Unit"
+                              <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
+                                <Edit className="h-4 w-4" />
+                                <span>Edit</span>
+                              </div>
+                            </div>
+                            <div
+                              className={`h-full flex items-center px-5 bg-rose-600 text-white transition-opacity ml-auto ${
+                                activeSwipeX < -10 ? 'opacity-100' : 'opacity-0'
+                              }`}
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                              <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
+                                <Trash2 className="h-4 w-4" />
+                                <span>Delete</span>
+                              </div>
+                            </div>
                           </div>
                         )}
+
+                        <div
+                          onTouchStart={(e) => {
+                            if (!canManage) return
+                            const t = e.touches[0]
+                            setSwipeState({ id: troop.id, startX: t.clientX, startY: t.clientY, offsetX: 0 })
+                          }}
+                          onTouchMove={(e) => {
+                            if (!swipeState || swipeState.id !== troop.id) return
+                            const t = e.touches[0]
+                            const dx = t.clientX - swipeState.startX
+                            const dy = t.clientY - swipeState.startY
+                            const locked =
+                              swipeState.locked ||
+                              (Math.abs(dx) > 10 || Math.abs(dy) > 10
+                                ? Math.abs(dx) > Math.abs(dy)
+                                  ? 'h'
+                                  : 'v'
+                                : undefined)
+                            if (locked === 'v') {
+                              setSwipeState(null)
+                              return
+                            }
+                            if (locked === 'h') {
+                              const clamped = Math.max(-115, Math.min(115, dx))
+                              setSwipeState({ ...swipeState, offsetX: clamped, locked: 'h' })
+                            }
+                          }}
+                          onTouchEnd={() => {
+                            if (!swipeState || swipeState.id !== troop.id) return
+                            const finalX = swipeState.offsetX
+                            setSwipeState(null)
+                            if (finalX <= -70) {
+                              setDeleteConfirmTroop(troop)
+                            } else if (finalX >= 70) {
+                              openEditTroop(troop)
+                            }
+                          }}
+                          style={{
+                            transform: activeSwipeX ? `translateX(${activeSwipeX}px)` : undefined,
+                            transition: swipeState?.id === troop.id ? 'none' : 'transform 180ms ease-out',
+                          }}
+                          className="relative z-10 bg-white p-3.5 sm:p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 hover:bg-slate-50/70 transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-slate-900 text-sm">{troop.name}</h4>
+                            <p className="text-[10px] text-slate-400 font-mono mt-0.5">ID: {troop.id.slice(0, 8)}...</p>
+                          </div>
+                          <div className="flex items-center justify-between w-full sm:w-auto gap-2.5">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 text-teal-800 border border-teal-100">
+                              {troop.sectionName}
+                            </span>
+                            {canManage && (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditTroop(troop)}
+                                  className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-teal-700 hover:bg-teal-50 rounded-xl transition-colors"
+                                  title="Edit Troop Unit"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteConfirmTroop(troop)}
+                                  className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                                  title="Delete Troop Unit"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    )
+                  })
                 )}
               </div>
             </div>
           </div>
+
+      {/* Confirm Delete Troop Modal (Gmail-style Confirmation) */}
+      {deleteConfirmTroop && (
+        <div data-modal="true" className="fixed inset-0 z-[75] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-6 pb-[max(env(safe-area-inset-bottom),1.5rem)] space-y-4 shadow-2xl border border-slate-200">
+            <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto -mt-1 sm:hidden" />
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-black text-slate-900">Delete Unit / Troop?</h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Are you sure you want to delete <strong>&ldquo;{deleteConfirmTroop.name}&rdquo;</strong>? This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setDeleteConfirmTroop(null)}
+                className="flex-1 min-h-[44px] rounded-xl border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-50 active:scale-95 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={confirmDeleteTroop}
+                className="flex-1 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-sm font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all"
+              >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>{loading ? 'Deleting…' : 'Delete Unit'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Create Troop Modal */}
       {showCreateModal && (

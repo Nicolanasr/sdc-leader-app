@@ -277,6 +277,7 @@ export default function EventsManagement({
     const [eventType, setEventType] = useState('camp')
     const [scope, setScope] = useState('group')
     const [targetTroopId, setTargetTroopId] = useState('')
+    const [targetTroopIds, setTargetTroopIds] = useState<string[]>([])
     const [startTime, setStartTime] = useState('')
     const [endTime, setEndTime] = useState('')
     const [location, setLocation] = useState('')
@@ -329,6 +330,14 @@ export default function EventsManagement({
         setEndTimeTouched(true)
     }
 
+    const toggleTargetTroop = (tid: string) => {
+        setTargetTroopIds((prev) => {
+            const next = prev.includes(tid) ? prev.filter((x) => x !== tid) : [...prev, tid]
+            setTargetTroopId(next[0] || '')
+            return next
+        })
+    }
+
     const resetForm = () => {
         setEditingEventId(null)
         setTitle('')
@@ -336,6 +345,7 @@ export default function EventsManagement({
         setEventType('camp')
         setScope('group')
         setTargetTroopId('')
+        setTargetTroopIds([])
         setStartTime('')
         setEndTime('')
         setEndTimeTouched(false)
@@ -361,9 +371,16 @@ export default function EventsManagement({
         setDescription(ev.description || '')
         setEventType(ev.event_type)
         setScope(ev.scope)
-        setTargetTroopId(ev.troop_id || '')
+        const existingIds = (ev as any).target_troop_ids?.length
+            ? (ev as any).target_troop_ids
+            : ev.troop_id
+            ? [ev.troop_id]
+            : []
+        setTargetTroopIds(existingIds)
+        setTargetTroopId(existingIds[0] || '')
         setStartTime(toLocalDatetimeInputValue(ev.start_time))
         setEndTime(toLocalDatetimeInputValue(ev.end_time))
+        setEndTimeTouched(true)
         setLocation(ev.location || '')
         setParticipantFee(String(ev.participant_fee || 0))
         setIsEditModalOpen(true)
@@ -374,23 +391,35 @@ export default function EventsManagement({
         if (!editingEventId || !title || !startTime || !endTime) {
             return showStatus('Please enter event title, start time, and end time.', 'error')
         }
+        if (scope === 'troop' && targetTroopIds.length === 0) {
+            return showStatus('Please select at least one Troop / Unit.', 'error')
+        }
 
         setLoading(true)
         try {
-            const { error: uErr } = await supabase
+            const basePayload = {
+                title,
+                description: description || null,
+                event_type: eventType,
+                scope,
+                troop_id: scope === 'troop' ? targetTroopIds[0] || null : null,
+                start_time: new Date(startTime).toISOString(),
+                end_time: new Date(endTime).toISOString(),
+                location: location || null,
+                participant_fee: parseFloat(participantFee) || 0,
+            }
+            let { error: uErr } = await supabase
                 .from('events')
                 .update({
-                    title,
-                    description: description || null,
-                    event_type: eventType,
-                    scope,
-                    troop_id: scope === 'troop' ? targetTroopId : null,
-                    start_time: new Date(startTime).toISOString(),
-                    end_time: new Date(endTime).toISOString(),
-                    location: location || null,
-                    participant_fee: parseFloat(participantFee) || 0,
+                    ...basePayload,
+                    target_troop_ids: scope === 'troop' ? targetTroopIds : [],
                 })
                 .eq('id', editingEventId)
+
+            if (uErr && uErr.message?.includes('target_troop_ids')) {
+                const retry = await supabase.from('events').update(basePayload).eq('id', editingEventId)
+                uErr = retry.error
+            }
 
             if (uErr) throw uErr
 
@@ -424,54 +453,50 @@ export default function EventsManagement({
         if (!title || !startTime || !endTime) {
             return showStatus('Please enter event title, start time, and end time.', 'error')
         }
-        if (scope === 'troop' && !targetTroopId) {
-            return showStatus('Please select a target troop for troop scope.', 'error')
+        if (scope === 'troop' && targetTroopIds.length === 0) {
+            return showStatus('Please select at least one Troop / Unit.', 'error')
         }
 
         setLoading(true)
         try {
             // 1. Insert Event
-            const { data: eventRow, error: evErr } = await supabase
+            const baseInsert = {
+                title,
+                description: description || null,
+                event_type: eventType,
+                start_time: new Date(startTime).toISOString(),
+                end_time: new Date(endTime).toISOString(),
+                location: location || null,
+                scope,
+                group_id: groupId,
+                troop_id: scope === 'troop' ? targetTroopIds[0] || null : null,
+                participant_fee: parseFloat(participantFee) || 0,
+                status: 'planned',
+            }
+
+            let { data: eventRow, error: evErr } = await supabase
                 .from('events')
                 .insert({
-                    title,
-                    description: description || null,
-                    event_type: eventType,
-                    start_time: new Date(startTime).toISOString(),
-                    end_time: new Date(endTime).toISOString(),
-                    location: location || null,
-                    scope,
-                    group_id: groupId,
-                    troop_id: scope === 'troop' ? targetTroopId : null,
-                    participant_fee: parseFloat(participantFee) || 0,
-                    status: 'planned',
+                    ...baseInsert,
+                    target_troop_ids: scope === 'troop' ? targetTroopIds : [],
                 })
                 .select()
                 .single()
 
+            if (evErr && evErr.message?.includes('target_troop_ids')) {
+                const retry = await supabase.from('events').insert(baseInsert).select().single()
+                eventRow = retry.data
+                evErr = retry.error
+            }
+
             if (evErr || !eventRow) throw evErr || new Error('Failed to create event.')
 
-            // 2. Insert Staff Assignments
+            // 2. Insert Staff Assignments (if any)
             const staffRows: EventStaff[] = []
-            for (const [roleKey, leaderId] of Object.entries(staffAssignments)) {
-                if (leaderId) {
-                    const { data: sData } = await supabase
-                        .from('event_staff')
-                        .insert({
-                            event_id: eventRow.id,
-                            profile_id: leaderId,
-                            event_role: roleKey,
-                        })
-                        .select('*, profiles(full_name)')
-                        .single()
-
-                    if (sData) staffRows.push(sData)
-                }
-            }
 
             // 3. Auto-populate Participants roster from active members in scope
             const eligibleMembers = members.filter((m) =>
-                scope === 'group' ? true : m.troop_id === targetTroopId
+                scope === 'group' ? true : targetTroopIds.includes(m.troop_id)
             )
 
             const pInserts = eligibleMembers.map((m) => ({
@@ -710,7 +735,7 @@ export default function EventsManagement({
                         className="bg-teal-800 active:bg-teal-900 text-white font-bold px-3 py-2 min-h-[38px] rounded-xl text-xs transition-all shadow-2xs flex items-center gap-1 active:scale-95 shrink-0 cursor-pointer"
                     >
                         <Plus className="h-3.5 w-3.5" />
-                        <span>+ Event</span>
+                        <span>Event</span>
                     </button>
                 </div>
             </div>
@@ -1031,9 +1056,14 @@ export default function EventsManagement({
                                         className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
                                     >
                                         <option value="camp">Camp (مخيم)</option>
-                                        <option value="hike">Hike (مسيرة / رحلة)</option>
+                                        <option value="2eddes">2eddes / Mass (قدّاس)</option>
+                                        <option value="meeting">Meeting (اجتماع)</option>
+                                        <option value="hike">Hike / Excursion (مسيرة / رحلة)</option>
                                         <option value="activity">Activity / Special Event (نشاط)</option>
+                                        <option value="ceremony">Ceremony / Promise (احتفال / وعد)</option>
                                         <option value="training">Training (تدريب)</option>
+                                        <option value="service">Service / Khedme (خدمة عامة)</option>
+                                        <option value="outing">Outing (خرجة / نزهة)</option>
                                     </select>
                                 </div>
                                 <div>
@@ -1050,39 +1080,51 @@ export default function EventsManagement({
                             </div>
 
                             {scope === 'troop' && (
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700">Target Troop Unit</label>
-                                    <select
-                                        value={targetTroopId}
-                                        onChange={(e) => setTargetTroopId(e.target.value)}
-                                        required
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
-                                    >
-                                        <option value="">-- Select Unit --</option>
-                                        {troops.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                                    </select>
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-bold text-slate-700">
+                                        Target Units / Troops ({targetTroopIds.length} selected) *
+                                    </label>
+                                    <div className="flex flex-wrap gap-1.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                                        {troops.map((t) => {
+                                            const selected = targetTroopIds.includes(t.id)
+                                            return (
+                                                <button
+                                                    key={t.id}
+                                                    type="button"
+                                                    onClick={() => toggleTargetTroop(t.id)}
+                                                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all active:scale-95 cursor-pointer ${
+                                                        selected
+                                                            ? 'bg-teal-800 text-white border-teal-800 shadow-2xs'
+                                                            : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400'
+                                                    }`}
+                                                >
+                                                    {selected ? `✓ ${t.name}` : t.name}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
                                 </div>
                             )}
 
                             <div className="space-y-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
                                 <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                                         Starts *
                                     </label>
-                                    <div className="grid grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                         <input
                                             type="date"
                                             value={startTime.slice(0, 10)}
                                             onChange={(e) => handleStartDateChange(e.target.value)}
                                             required
-                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                            className="w-full h-11 px-3 text-base sm:text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none"
                                         />
                                         <input
                                             type="time"
                                             value={startTime.slice(11, 16) || '15:00'}
                                             onChange={(e) => handleStartTimeChange(e.target.value)}
                                             required
-                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                            className="w-full h-11 px-3 text-base sm:text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none"
                                         />
                                     </div>
                                 </div>
@@ -1101,7 +1143,7 @@ export default function EventsManagement({
                                             key={p.label}
                                             type="button"
                                             onClick={() => applyDurationPreset(p.opts)}
-                                            className="min-h-[30px] px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 border border-slate-200 text-xs font-bold text-teal-900 shrink-0 active:scale-95 transition-all"
+                                            className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 border border-slate-200 text-xs font-bold text-teal-900 shrink-0 active:scale-95 transition-all"
                                         >
                                             {p.label}
                                         </button>
@@ -1109,10 +1151,10 @@ export default function EventsManagement({
                                 </div>
 
                                 <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                                         Ends *
                                     </label>
-                                    <div className="grid grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                         <input
                                             type="date"
                                             value={endTime.slice(0, 10)}
@@ -1123,7 +1165,7 @@ export default function EventsManagement({
                                                 setEndTime(e.target.value ? `${e.target.value}T${curT}` : '')
                                             }}
                                             required
-                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                            className="w-full h-11 px-3 text-base sm:text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none"
                                         />
                                         <input
                                             type="time"
@@ -1134,59 +1176,41 @@ export default function EventsManagement({
                                                 setEndTime(`${curD}T${e.target.value}`)
                                             }}
                                             required
-                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                            className="w-full h-11 px-3 text-base sm:text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-700">Location</label>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">Location</label>
                                     <input
                                         type="text"
                                         value={location}
                                         onChange={(e) => setLocation(e.target.value)}
                                         placeholder="e.g. Ehden Forest"
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                                        className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-slate-700">Participant Fee ($)</label>
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">Participant Fee ($)</label>
                                     <input
                                         type="number"
                                         value={participantFee}
                                         onChange={(e) => setParticipantFee(e.target.value)}
                                         min="0"
                                         step="1"
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                                        className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
                                     />
                                 </div>
                             </div>
 
-                            {/* Staff Assignments Section */}
-                            <div className="pt-2 border-t border-slate-200">
-                                <h4 className="text-xs font-bold text-teal-800 uppercase tracking-wider mb-2">Assign Event Hierarchy & Staff</h4>
-                                <div className="space-y-2">
-                                    {EVENT_STAFF_ROLES.map((r: { key: string; label: string }) => (
-                                        <div key={r.key} className="flex items-center justify-between gap-2">
-                                            <span className="text-xs font-medium text-slate-700 min-w-44">{r.label}</span>
-                                            <select
-                                                value={staffAssignments[r.key] || ''}
-                                                onChange={(e) => setStaffAssignments((prev: Record<string, string>) => ({ ...prev, [r.key]: e.target.value }))}
-                                                className="flex-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-800 focus:border-teal-500 focus:outline-none"
-                                            >
-                                                <option value="">-- Assign Leader --</option>
-                                                {leaders.map((l) => (
-                                                    <option key={l.id} value={l.id}>{l.fullName}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
+                            <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                                💡 Event hierarchy &amp; youth duties can be assigned inside the event workspace after creation.
+                            </p>
 
-                            <div className="flex gap-3 pt-4 border-t border-slate-100">
+                            <div className="flex gap-3 pt-2 border-t border-slate-100">
                                 <button
                                     type="button"
                                     onClick={() => setIsCreateModalOpen(false)}
@@ -1251,9 +1275,14 @@ export default function EventsManagement({
                                         className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
                                     >
                                         <option value="camp">⛺ Camp (مخيم)</option>
+                                        <option value="2eddes">⛪ 2eddes / Mass (قدّاس)</option>
+                                        <option value="meeting">📋 Meeting (اجتماع)</option>
                                         <option value="hike">🥾 Hike (نشاط خلاء / مسير)</option>
                                         <option value="activity">🎯 General Activity (نشاط)</option>
-                                        <option value="training">🏅 Training Course (دراسة / دراسة أطراس)</option>
+                                        <option value="ceremony">⚜️ Ceremony / Promise (احتفال / وعد)</option>
+                                        <option value="training">🏅 Training Course (دراسة)</option>
+                                        <option value="service">🤝 Service / Khedme (خدمة عامة)</option>
+                                        <option value="outing">🌲 Outing (خرجة / نزهة)</option>
                                     </select>
                                 </div>
 
@@ -1262,50 +1291,60 @@ export default function EventsManagement({
                                     <select
                                         value={scope}
                                         onChange={(e) => setScope(e.target.value)}
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                                        className="mt-1 block w-full h-11 rounded-xl border border-slate-300 bg-white px-3 text-base sm:text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
                                     >
                                         <option value="group">Full Group Event (لكل الفوج)</option>
-                                        <option value="troop">Troop Specific Event (نشاط فرقة)</option>
+                                        <option value="troop">Troop / Unit Event (نشاط فرقة)</option>
                                     </select>
                                 </div>
                             </div>
 
                             {scope === 'troop' && (
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700">Target Troop Unit</label>
-                                    <select
-                                        value={targetTroopId}
-                                        onChange={(e) => setTargetTroopId(e.target.value)}
-                                        required={scope === 'troop'}
-                                        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
-                                    >
-                                        <option value="">-- Select Troop --</option>
-                                        {troops.map((t) => (
-                                            <option key={t.id} value={t.id}>{t.name}</option>
-                                        ))}
-                                    </select>
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-bold text-slate-700">
+                                        Target Units / Troops ({targetTroopIds.length} selected) *
+                                    </label>
+                                    <div className="flex flex-wrap gap-1.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                                        {troops.map((t) => {
+                                            const selected = targetTroopIds.includes(t.id)
+                                            return (
+                                                <button
+                                                    key={t.id}
+                                                    type="button"
+                                                    onClick={() => toggleTargetTroop(t.id)}
+                                                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all active:scale-95 cursor-pointer ${
+                                                        selected
+                                                            ? 'bg-teal-800 text-white border-teal-800 shadow-2xs'
+                                                            : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400'
+                                                    }`}
+                                                >
+                                                    {selected ? `✓ ${t.name}` : t.name}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
                                 </div>
                             )}
 
                             <div className="space-y-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
                                 <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                                         Starts *
                                     </label>
-                                    <div className="grid grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                         <input
                                             type="date"
                                             value={startTime.slice(0, 10)}
                                             onChange={(e) => handleStartDateChange(e.target.value)}
                                             required
-                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                            className="w-full h-11 px-3 text-base sm:text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none"
                                         />
                                         <input
                                             type="time"
                                             value={startTime.slice(11, 16) || '15:00'}
                                             onChange={(e) => handleStartTimeChange(e.target.value)}
                                             required
-                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                            className="w-full h-11 px-3 text-base sm:text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none"
                                         />
                                     </div>
                                 </div>
@@ -1324,7 +1363,7 @@ export default function EventsManagement({
                                             key={p.label}
                                             type="button"
                                             onClick={() => applyDurationPreset(p.opts)}
-                                            className="min-h-[30px] px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 border border-slate-200 text-xs font-bold text-teal-900 shrink-0 active:scale-95 transition-all"
+                                            className="min-h-[32px] px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 border border-slate-200 text-xs font-bold text-teal-900 shrink-0 active:scale-95 transition-all"
                                         >
                                             {p.label}
                                         </button>
@@ -1332,10 +1371,10 @@ export default function EventsManagement({
                                 </div>
 
                                 <div>
-                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                                         Ends *
                                     </label>
-                                    <div className="grid grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                         <input
                                             type="date"
                                             value={endTime.slice(0, 10)}
@@ -1346,7 +1385,7 @@ export default function EventsManagement({
                                                 setEndTime(e.target.value ? `${e.target.value}T${curT}` : '')
                                             }}
                                             required
-                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                            className="w-full h-11 px-3 text-base sm:text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none"
                                         />
                                         <input
                                             type="time"
@@ -1357,13 +1396,13 @@ export default function EventsManagement({
                                                 setEndTime(`${curD}T${e.target.value}`)
                                             }}
                                             required
-                                            className="w-full h-11 px-2.5 text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none min-w-0"
+                                            className="w-full h-11 px-3 text-base sm:text-sm font-bold rounded-xl border border-slate-300 bg-white text-slate-900 focus:border-teal-600 focus:outline-none"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-semibold text-slate-700">Location</label>
                                     <input

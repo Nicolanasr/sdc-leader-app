@@ -131,3 +131,14 @@ body:has(.fixed.inset-0.z-50) [data-ai-fab="true"] {
 .pb-safe-nav {
   padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Prevent iOS Safari date/time inputs from overflowing grid/flex containers */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}

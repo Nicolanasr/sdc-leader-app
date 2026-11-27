@@ -2621,7 +2621,7 @@ export default function PantryManagement({
                                                             title="Give custom or extra pantry items to this camp"
                                                         >
                                                             <Plus className="h-3 w-3" />
-                                                            <span>+ Give Custom Item</span>
+                                                            <span>Give Custom Item</span>
                                                         </button>
                                                     )}
                                                     <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 shrink-0">
@@ -2638,7 +2638,7 @@ export default function PantryManagement({
                                                             title="Give custom or extra pantry items to this camp"
                                                         >
                                                             <Plus className="h-3 w-3" />
-                                                            <span>+ Give Custom Item</span>
+                                                            <span>Give Custom Item</span>
                                                         </button>
                                                     )}
                                                     <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-200 shrink-0">
@@ -3118,7 +3118,7 @@ export default function PantryManagement({
                                                                 className="w-full text-left p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-black flex items-center gap-1.5 transition-colors mt-1"
                                                             >
                                                                 <Plus className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                                                                <span>+ Create &quot;{categorySearchQuery.trim()}&quot;</span>
+                                                                <span>Create &quot;{categorySearchQuery.trim()}&quot;</span>
                                                             </button>
                                                         )}
                                                 </div>

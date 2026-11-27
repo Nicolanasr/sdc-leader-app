@@ -20,6 +20,8 @@ interface Leader {
   profileId: string
   fullName: string
   email: string
+  phoneNumber?: string | null
+  whatsappNumber?: string | null
   rank: string
   memberId?: string | null
   linkedMember?: {
@@ -248,6 +250,8 @@ export default function LeadersManagement({
   // Edit & Delete states
   const [editingLeader, setEditingLeader] = useState<Leader | null>(null)
   const [editFullName, setEditFullName] = useState('')
+  const [editPhoneNumber, setEditPhoneNumber] = useState('')
+  const [editWhatsappNumber, setEditWhatsappNumber] = useState('')
   const [editRank, setEditRank] = useState('')
   const [editSelectedResps, setEditSelectedResps] = useState<string[]>([])
   const [editSelectedRoles, setEditSelectedRoles] = useState<string[]>([])
@@ -257,6 +261,8 @@ export default function LeadersManagement({
   const openEditModal = (leader: Leader) => {
     setEditingLeader(leader)
     setEditFullName(leader.fullName)
+    setEditPhoneNumber(leader.phoneNumber || '')
+    setEditWhatsappNumber(leader.whatsappNumber || '')
     setEditRank(leader.rank)
     setEditSelectedResps(leader.responsibilityIds || [])
     setEditSelectedRoles(leader.roles.map((r) => r.roleName))
@@ -318,7 +324,12 @@ export default function LeadersManagement({
       // 1. Update Profile
       const { error: profErr } = await supabase
         .from('profiles')
-        .update({ full_name: editFullName, rank: editRank })
+        .update({
+          full_name: editFullName,
+          phone_number: editPhoneNumber.trim() || null,
+          whatsapp_number: editWhatsappNumber.trim() || null,
+          rank: editRank,
+        })
         .eq('id', editingLeader.id)
 
       if (profErr) throw profErr
@@ -359,6 +370,8 @@ export default function LeadersManagement({
             ? {
                 ...l,
                 fullName: editFullName,
+                phoneNumber: editPhoneNumber.trim() || null,
+                whatsappNumber: editWhatsappNumber.trim() || null,
                 rank: editRank,
                 responsibilityIds: editSelectedResps,
                 responsibilities: updatedRespsNames,
@@ -751,6 +764,28 @@ export default function LeadersManagement({
                         required
                         className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
                       />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">Mobile Phone</label>
+                        <input
+                          type="tel"
+                          placeholder="+961 70 123456"
+                          value={editPhoneNumber}
+                          onChange={(e) => setEditPhoneNumber(e.target.value)}
+                          className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">WhatsApp Number</label>
+                        <input
+                          type="tel"
+                          placeholder="+961 70 123456"
+                          value={editWhatsappNumber}
+                          onChange={(e) => setEditWhatsappNumber(e.target.value)}
+                          className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-500 focus:outline-none"
+                        />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700">Rank</label>

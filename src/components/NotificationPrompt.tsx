@@ -13,7 +13,17 @@ export default function NotificationPrompt() {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
 
-  // 1. Silent synchronization: if an active subscription exists and user logs in, bind it
+  const getVapidPublicKey = useCallback(async () => {
+    let publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+    if (!publicKey) {
+      const keyRes = await fetch('/api/notifications/push/vapid-public-key')
+      const keyData = await keyRes.json()
+      publicKey = keyData.publicKey
+    }
+    return publicKey || null
+  }, [])
+
+  // 1. Silent synchronization: if permission is granted and user logs in, ensure push subscription exists and is bound
   const syncSubscriptionWithUser = useCallback(async (userId?: string) => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       return
@@ -23,24 +33,32 @@ export default function NotificationPrompt() {
       if (Notification.permission !== 'granted') return
 
       const reg = await navigator.serviceWorker.ready
-      const existingSub = await reg.pushManager.getSubscription()
+      let sub = await reg.pushManager.getSubscription()
 
-      if (existingSub) {
-        // Post to subscribe endpoint with current session cookies so server binds user_id
-        await fetch('/api/notifications/push/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            subscription: existingSub.toJSON(),
-            userAgent: navigator.userAgent,
-            userId: userId || null,
-          }),
+      if (!sub) {
+        const publicKey = await getVapidPublicKey()
+        if (!publicKey) return
+        const appServerKey = urlBase64ToUint8Array(publicKey)
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey.buffer as ArrayBuffer,
         })
       }
+
+      // Post to subscribe endpoint with current session cookies so server binds user_id
+      await fetch('/api/notifications/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subscription: sub.toJSON(),
+          userAgent: navigator.userAgent,
+          userId: userId || null,
+        }),
+      })
     } catch (err) {
       console.warn('[NotificationPrompt] Background sync error:', err)
     }
-  }, [])
+  }, [getVapidPublicKey])
 
   // 2. Check permission state & listen for login events
   useEffect(() => {
@@ -61,10 +79,10 @@ export default function NotificationPrompt() {
       }
     }
 
+    let timer: ReturnType<typeof setTimeout> | null = null
     if (isPermissionDefault && !isSnoozed) {
       // Show prompt after a short delay once page loads
-      const timer = setTimeout(() => setShowPrompt(true), 2000)
-      return () => clearTimeout(timer)
+      timer = setTimeout(() => setShowPrompt(true), 2000)
     }
 
     // B. Check if already granted, and sync with current user if logged in
@@ -86,6 +104,7 @@ export default function NotificationPrompt() {
     })
 
     return () => {
+      if (timer) clearTimeout(timer)
       authListener.unsubscribe()
     }
   }, [syncSubscriptionWithUser])
@@ -102,13 +121,7 @@ export default function NotificationPrompt() {
         return
       }
 
-      // Fast-path: use inlined public VAPID key if present, fallback to endpoint
-      let publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
-      if (!publicKey) {
-        const keyRes = await fetch('/api/notifications/push/vapid-public-key')
-        const keyData = await keyRes.json()
-        publicKey = keyData.publicKey
-      }
+      const publicKey = await getVapidPublicKey()
 
       if (!publicKey) {
         throw new Error('Public VAPID key not available')
@@ -118,7 +131,7 @@ export default function NotificationPrompt() {
       const reg = await Promise.race([
         navigator.serviceWorker.ready,
         new Promise<ServiceWorkerRegistration>((_, reject) =>
-          setTimeout(() => reject(new Error('Service worker ready timeout')), 3500)
+          setTimeout(() => reject(new Error('Service worker ready timeout')), 8000)
         ),
       ])
 
@@ -128,18 +141,25 @@ export default function NotificationPrompt() {
         applicationServerKey: appServerKey.buffer as ArrayBuffer,
       })
 
-      // Immediate visual confirmation
-      setSuccess(true)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }))
 
-      // Background registration save (server automatically extracts authenticated user from session cookie)
-      fetch('/api/notifications/push/subscribe', {
+      // Await server persistence so we don't report success if subscription wasn't saved
+      const subRes = await fetch('/api/notifications/push/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           subscription: sub.toJSON(),
           userAgent: navigator.userAgent,
+          userId: user?.id || null,
         }),
-      }).catch((err) => console.warn('Background subscription save error:', err))
+      })
+      const subData = await subRes.json().catch(() => ({}))
+      if (!subRes.ok || subData.persisted === false) {
+        throw new Error(subData.warning || subData.error || 'Failed to persist push subscription')
+      }
+
+      setSuccess(true)
 
       // Swiftly close prompt without keeping user waiting
       setTimeout(() => setShowPrompt(false), 700)
