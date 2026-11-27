@@ -75,6 +75,9 @@ export async function POST(req: NextRequest) {
     const youtubeUrl = (formData.get('youtubeUrl') as string)?.trim() || null
     const rawTags = (formData.get('tags') as string)?.trim() || ''
     const tags = rawTags ? rawTags.split(',').map((t) => t.trim()).filter(Boolean) : []
+    const rawYear = (formData.get('documentYear') as string)?.trim() || ''
+    const parsedYear = /^\d{4}$/.test(rawYear) ? parseInt(rawYear, 10) : null
+    const folderName = (formData.get('folderName') as string)?.trim() || null
     const groupName = (formData.get('groupName') as string)?.trim() || 'Scout Group'
     const file = formData.get('file') as File | null
 
@@ -129,7 +132,10 @@ export async function POST(req: NextRequest) {
       const groupFolderId = await getOrCreateSubfolder(drive, rootFolderId, groupName)
       const libraryFolderId = await getOrCreateSubfolder(drive, groupFolderId, 'Scout Library & Archive')
       const categoryFolderName = CATEGORY_NAMES[category] || 'General Resources'
-      const targetFolderId = await getOrCreateSubfolder(drive, libraryFolderId, categoryFolderName)
+      const categoryFolderId = await getOrCreateSubfolder(drive, libraryFolderId, categoryFolderName)
+      const targetFolderId = folderName
+        ? await getOrCreateSubfolder(drive, categoryFolderId, folderName)
+        : categoryFolderId
 
       // Convert File stream to buffer for Google Drive
       const arrayBuffer = await file.arrayBuffer()
@@ -188,6 +194,8 @@ export async function POST(req: NextRequest) {
         chords_text: chordsText,
         author_composer: authorComposer,
         tags,
+        document_year: parsedYear,
+        folder_name: folderName,
         file_size_bytes: fileSizeBytes,
         mime_type: mimeType,
         uploaded_by: user.id,

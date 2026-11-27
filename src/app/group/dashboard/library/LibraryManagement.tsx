@@ -68,6 +68,8 @@ export interface ArchiveItem {
   chords_text?: string | null
   author_composer?: string | null
   tags: string[]
+  document_year?: number | null
+  folder_name?: string | null
   file_size_bytes?: number | null
   mime_type?: string | null
   uploaded_by?: string | null
@@ -114,6 +116,53 @@ function detectMediaKind(title: string, url: string): 'photo' | 'video' | 'doc' 
   return 'link'
 }
 
+function inferArchiveMetadataFromFilename(fileName: string) {
+  const baseName = fileName.replace(/\.[^.]+$/, '').replace(/\s+/g, ' ').trim()
+  const lower = fileName.toLowerCase()
+
+  // Extract 4-digit year first (e.g. 2026), else dd-mm-yy at end (e.g. 26-10-26 -> 2026)
+  let year = new Date().getFullYear().toString()
+  const fourDigit = baseName.match(/\b(20\d{2}|19\d{2})\b/)
+  if (fourDigit) {
+    year = fourDigit[1]
+  } else {
+    const shortDate = baseName.match(/\b\d{1,2}[-./]\d{1,2}[-./](\d{2})\b/)
+    if (shortDate) year = `20${shortDate[1]}`
+  }
+
+  let category = 'admin_archives'
+  let folder = 'تعاميم ومراسلات'
+  const tags: string[] = []
+
+  if (/\.(mp3|m4a|wav)$/i.test(lower) || /نشيد|ترنيمة|song|chanson|kashaff/.test(lower)) {
+    category = 'songs_chansonnier'
+    folder = 'أناشيد وأغاني'
+    tags.push('نشيد', 'nachid')
+  } else if (/مراسيم|وعد|يمين|تلقيب/.test(baseName) && !/دراسة|شروط|m\.a/i.test(baseName)) {
+    category = 'ceremonials_prayers'
+    folder = 'مراسيم وصلوات'
+    tags.push('مراسيم', 'marasim')
+  } else if (/دراسة|شروط|درجة|m\.a/i.test(baseName)) {
+    category = 'training_materials'
+    folder = 'دراسات وتدريب'
+    tags.push('دراسة', 'تدريب')
+  } else if (/تعميم|بروتوكول/.test(baseName)) {
+    category = 'admin_archives'
+    folder = 'تعاميم ادارية'
+    tags.push('تعميم', 'ta3mim')
+  } else if (/مقررات|هيئة/.test(baseName)) {
+    category = 'admin_archives'
+    folder = 'مقررات الهيئة الادارية'
+    tags.push('مقررات', 'هيئة ادارية')
+  } else if (/دعوة|invitation|الغاء/.test(lower)) {
+    category = 'admin_archives'
+    folder = 'دعوات واعلانات'
+    tags.push('دعوة', 'da3we')
+  }
+
+  return { title: baseName, year, category, folder, tags: tags.join(', ') }
+}
+
 export default function LibraryManagement({
   groupName,
   currentRole,
@@ -128,6 +177,8 @@ export default function LibraryManagement({
   const [itemsList, setItemsList] = useState<ArchiveItem[]>(initialItems)
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [selectedBranch, setSelectedBranch] = useState<string>('all')
+  const [selectedYear, setSelectedYear] = useState<string>('all')
+  const [selectedFolder, setSelectedFolder] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
 
   // Event Media Archive facet filters
@@ -204,7 +255,11 @@ export default function LibraryManagement({
   const [formLyrics, setFormLyrics] = useState('')
   const [formChords, setFormChords] = useState('')
   const [formTags, setFormTags] = useState('')
+  const [formYear, setFormYear] = useState(new Date().getFullYear().toString())
+  const [formFolder, setFormFolder] = useState('')
   const [formFile, setFormFile] = useState<File | null>(null)
+  const [formFiles, setFormFiles] = useState<File[]>([])
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Edit modal states
@@ -226,18 +281,47 @@ export default function LibraryManagement({
   const [isMuted, setIsMuted] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
+  // Available Years & Folders in Library
+  const libraryYears = useMemo(() => {
+    const yrs = new Set<string>()
+    for (const item of itemsList) {
+      const yr = item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4)
+      if (/^\d{4}$/.test(yr)) yrs.add(yr)
+    }
+    return Array.from(yrs).sort((a, b) => b.localeCompare(a))
+  }, [itemsList])
+
+  const libraryFolders = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of itemsList) {
+      if (selectedYear !== 'all') {
+        const yr = item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4)
+        if (yr !== selectedYear) continue
+      }
+      const folder = item.folder_name?.trim()
+      if (folder) counts.set(folder, (counts.get(folder) || 0) + 1)
+    }
+    return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]))
+  }, [itemsList, selectedYear])
+
   // Filtered items
   const filteredItems = useMemo(() => {
     return itemsList.filter((item) => {
       if (selectedCategory !== 'all' && item.category !== selectedCategory) return false
       if (selectedBranch !== 'all' && item.branch_scope !== selectedBranch && item.branch_scope !== 'all') return false
+      if (selectedYear !== 'all') {
+        const yr = item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4)
+        if (yr !== selectedYear) return false
+      }
+      if (selectedFolder !== 'all' && (item.folder_name?.trim() || '') !== selectedFolder) return false
       if (searchQuery.trim()) {
-        const hay = `${item.title} ${item.description || ''} ${item.author_composer || ''} ${item.tags.join(' ')} ${item.lyrics_text || ''}`
+        const yr = item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4)
+        const hay = `${item.title} ${item.description || ''} ${item.author_composer || ''} ${item.folder_name || ''} ${yr} ${item.tags.join(' ')} ${item.lyrics_text || ''}`
         if (!matchesLebaneseSearch(hay, searchQuery)) return false
       }
       return true
     })
-  }, [itemsList, selectedCategory, selectedBranch, searchQuery])
+  }, [itemsList, selectedCategory, selectedBranch, selectedYear, selectedFolder, searchQuery])
 
   // Handle Audio Playback
   const handleTogglePlaySong = (song: ArchiveItem) => {
@@ -295,53 +379,87 @@ export default function LibraryManagement({
     setTimeout(() => setCopiedLyrics(false), 2000)
   }
 
-  // Handle Upload
+  // Handle Upload (supports single file, batch multi-file, or URL)
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!formTitle.trim()) {
+    const filesToUpload = uploadType === 'file' ? (formFiles.length > 0 ? formFiles : formFile ? [formFile] : []) : []
+
+    if (uploadType === 'file' && filesToUpload.length === 0) {
+      setStatusMessage({ text: 'Please select at least one file to upload.', type: 'error' })
+      return
+    }
+
+    if ((uploadType === 'url' || filesToUpload.length <= 1) && !formTitle.trim()) {
       setStatusMessage({ text: 'Title is required.', type: 'error' })
       return
     }
 
-    if (uploadType === 'file' && !formFile) {
-      setStatusMessage({ text: 'Please select a file to upload.', type: 'error' })
-      return
-    }
-
     setIsSubmitting(true)
+    setUploadProgress(null)
     try {
-      const fd = new FormData()
-      fd.append('title', formTitle)
-      fd.append('description', formDescription)
-      fd.append('category', formCategory)
-      fd.append('branchScope', formBranch)
-      fd.append('authorComposer', formAuthor)
-      fd.append('groupName', groupName)
-      fd.append('tags', formTags)
+      if (uploadType === 'file' && filesToUpload.length > 1) {
+        const uploadedItems: ArchiveItem[] = []
+        for (let idx = 0; idx < filesToUpload.length; idx++) {
+          const f = filesToUpload[idx]
+          const inferred = inferArchiveMetadataFromFilename(f.name)
+          setUploadProgress(`Uploading ${idx + 1} / ${filesToUpload.length}: ${inferred.title}...`)
 
-      if (uploadType === 'url' && formYoutubeUrl) {
-        fd.append('youtubeUrl', formYoutubeUrl)
+          const fd = new FormData()
+          fd.append('title', inferred.title)
+          fd.append('description', formDescription)
+          fd.append('category', formCategory === 'all' ? inferred.category : formCategory || inferred.category)
+          fd.append('branchScope', formBranch)
+          fd.append('authorComposer', formAuthor)
+          fd.append('groupName', groupName)
+          fd.append('tags', formTags.trim() ? `${formTags}, ${inferred.tags}` : inferred.tags)
+          fd.append('documentYear', formYear.trim() || inferred.year)
+          fd.append('folderName', formFolder.trim() || inferred.folder)
+          fd.append('file', f)
+
+          const res = await fetch('/api/group/library/upload', { method: 'POST', body: fd })
+          const data = await res.json()
+          if (!res.ok || data.error) {
+            throw new Error(`Failed on "${f.name}": ${data.error || 'Upload error'}`)
+          }
+          uploadedItems.push(data.item)
+        }
+        setItemsList((prev) => [...uploadedItems.reverse(), ...prev])
+        setStatusMessage({ text: `${uploadedItems.length} resources added to library!`, type: 'success' })
+      } else {
+        const fd = new FormData()
+        fd.append('title', formTitle)
+        fd.append('description', formDescription)
+        fd.append('category', formCategory)
+        fd.append('branchScope', formBranch)
+        fd.append('authorComposer', formAuthor)
+        fd.append('groupName', groupName)
+        fd.append('tags', formTags)
+        if (formYear.trim()) fd.append('documentYear', formYear.trim())
+        if (formFolder.trim()) fd.append('folderName', formFolder.trim())
+
+        if (uploadType === 'url' && formYoutubeUrl) {
+          fd.append('youtubeUrl', formYoutubeUrl)
+        }
+        if (formLyrics) fd.append('lyricsText', formLyrics)
+        if (formChords) fd.append('chordsText', formChords)
+        if (filesToUpload[0]) {
+          fd.append('file', filesToUpload[0])
+        }
+
+        const res = await fetch('/api/group/library/upload', {
+          method: 'POST',
+          body: fd,
+        })
+
+        const data = await res.json()
+        if (!res.ok || data.error) {
+          throw new Error(data.error || 'Failed to upload resource.')
+        }
+
+        setItemsList((prev) => [data.item, ...prev])
+        setStatusMessage({ text: 'Resource added to library!', type: 'success' })
       }
 
-      if (formLyrics) fd.append('lyricsText', formLyrics)
-      if (formChords) fd.append('chordsText', formChords)
-
-      if (uploadType === 'file' && formFile) {
-        fd.append('file', formFile)
-      }
-
-      const res = await fetch('/api/group/library/upload', {
-        method: 'POST',
-        body: fd,
-      })
-
-      const data = await res.json()
-      if (!res.ok || data.error) {
-        throw new Error(data.error || 'Failed to upload resource.')
-      }
-
-      setItemsList((prev) => [data.item, ...prev])
-      setStatusMessage({ text: 'Resource added to library!', type: 'success' })
       setIsUploadModalOpen(false)
 
       // Reset form
@@ -352,12 +470,17 @@ export default function LibraryManagement({
       setFormLyrics('')
       setFormChords('')
       setFormTags('')
+      setFormYear(new Date().getFullYear().toString())
+      setFormFolder('')
       setFormFile(null)
+      setFormFiles([])
+      setUploadProgress(null)
     } catch (err: any) {
       console.error('[Library Upload Error]:', err)
       setStatusMessage({ text: err?.message || 'Error uploading file.', type: 'error' })
     } finally {
       setIsSubmitting(false)
+      setUploadProgress(null)
       setTimeout(() => setStatusMessage(null), 5000)
     }
   }
@@ -374,6 +497,8 @@ export default function LibraryManagement({
     setFormLyrics(item.lyrics_text || '')
     setFormChords(item.chords_text || '')
     setFormTags((item.tags || []).join(', '))
+    setFormYear(item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4))
+    setFormFolder(item.folder_name || '')
     setFormFile(null)
   }
 
@@ -393,6 +518,8 @@ export default function LibraryManagement({
       fd.append('authorComposer', formAuthor)
       fd.append('groupName', groupName)
       fd.append('tags', formTags)
+      if (formYear.trim()) fd.append('documentYear', formYear.trim())
+      fd.append('folderName', formFolder.trim())
 
       if (formYoutubeUrl) fd.append('youtubeUrl', formYoutubeUrl)
       if (formLyrics) fd.append('lyricsText', formLyrics)
@@ -792,12 +919,30 @@ export default function LibraryManagement({
               <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search resources, songs, lyrics, author..."
+                placeholder="Search title, folder, year (2026), Arabic or Franco..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-medium"
               />
             </div>
+
+            {/* Year Selector */}
+            {libraryYears.length > 0 && (
+              <div className="sm:w-36 shrink-0">
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 focus:outline-none focus:border-teal-700"
+                >
+                  <option value="all">All Years</option>
+                  {libraryYears.map((yr) => (
+                    <option key={yr} value={yr}>
+                      Year: {yr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Troop / Unit Dropdown Selector */}
             <div className="sm:w-56 shrink-0">
@@ -848,6 +993,70 @@ export default function LibraryManagement({
               )
             })}
           </div>
+
+          {/* Clickable Folders & Year Quick Strip */}
+          {(libraryYears.length > 1 || libraryFolders.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+              {libraryYears.length > 1 && (
+                <div className="flex items-center gap-1 mr-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedYear('all')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                      selectedYear === 'all' ? 'bg-teal-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    All Years
+                  </button>
+                  {libraryYears.map((yr) => (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => setSelectedYear(selectedYear === yr ? 'all' : yr)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                        selectedYear === yr ? 'bg-teal-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {yr}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {libraryFolders.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFolder('all')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors ${
+                      selectedFolder === 'all'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-amber-50 text-amber-900 border border-amber-200/70 hover:bg-amber-100'
+                    }`}
+                  >
+                    <FolderArchive className="h-3 w-3" />
+                    <span>All Folders</span>
+                  </button>
+                  {libraryFolders.map(([folder, count]) => (
+                    <button
+                      key={folder}
+                      type="button"
+                      onClick={() => setSelectedFolder(selectedFolder === folder ? 'all' : folder)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors ${
+                        selectedFolder === folder
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-amber-50/70 text-amber-900 border border-amber-200/60 hover:bg-amber-100'
+                      }`}
+                    >
+                      <FolderArchive className="h-3 w-3 shrink-0" />
+                      <span>{folder}</span>
+                      <span className="opacity-75 text-[10px]">({count})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* ── RESOURCES LIST / GRID (Mobile Native Feel) ── */}
@@ -875,9 +1084,16 @@ export default function LibraryManagement({
                   <div className="space-y-2">
                     {/* Header Badges */}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-lg bg-teal-50 text-teal-900 border border-teal-200/60 truncate">
-                        {item.category.replace('_', ' ')}
-                      </span>
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-lg bg-teal-50 text-teal-900 border border-teal-200/60 truncate">
+                          {item.category.replace('_', ' ')}
+                        </span>
+                        {(item.document_year || item.created_at) && (
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 shrink-0">
+                            {item.document_year || item.created_at.slice(0, 4)}
+                          </span>
+                        )}
+                      </div>
 
                       <div className="flex items-center gap-1">
                         {item.branch_scope !== 'all' && (
@@ -909,6 +1125,16 @@ export default function LibraryManagement({
 
                     {/* Title & Author */}
                     <div>
+                      {item.folder_name && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedFolder(item.folder_name || 'all')}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200/70 mb-1"
+                        >
+                          <FolderArchive className="h-2.5 w-2.5" />
+                          <span>{item.folder_name}</span>
+                        </button>
+                      )}
                       <h3 className="font-bold text-slate-900 text-sm leading-snug line-clamp-2">
                         {item.title}
                       </h3>
@@ -1450,15 +1676,16 @@ export default function LibraryManagement({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Title *
+                      Title {formFiles.length > 1 ? '(Auto per file)' : '*'}
                     </label>
                     <input
                       type="text"
-                      required
-                      placeholder="e.g. Livre de l'Éclaireur"
-                      value={formTitle}
+                      required={uploadType === 'url' || formFiles.length <= 1}
+                      disabled={formFiles.length > 1}
+                      placeholder={formFiles.length > 1 ? `${formFiles.length} files — titles auto-filled` : "e.g. تعميم اداري 39"}
+                      value={formFiles.length > 1 ? `${formFiles.length} files selected (auto-named)` : formTitle}
                       onChange={(e) => setFormTitle(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-bold text-slate-900"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-bold text-slate-900 disabled:bg-slate-50 disabled:text-slate-500"
                     />
                   </div>
 
@@ -1468,11 +1695,58 @@ export default function LibraryManagement({
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Père Sevin, Baden-Powell"
+                      placeholder="e.g. Père Sevin, القيادة العامة"
                       value={formAuthor}
                       onChange={(e) => setFormAuthor(e.target.value)}
                       className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-medium"
                     />
+                  </div>
+                </div>
+
+                {/* Year & Folder */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Document Year (e.g. 2026)
+                    </label>
+                    <input
+                      type="number"
+                      min="1950"
+                      max="2100"
+                      placeholder="2026"
+                      value={formYear}
+                      onChange={(e) => setFormYear(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Folder (Pick or Create New)
+                    </label>
+                    <input
+                      type="text"
+                      list="library-folders-list"
+                      placeholder="e.g. تعاميم ادارية"
+                      value={formFolder}
+                      onChange={(e) => setFormFolder(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-bold text-slate-900"
+                    />
+                    <datalist id="library-folders-list">
+                      {Array.from(
+                        new Set([
+                          'تعاميم ادارية',
+                          'دعوات واعلانات',
+                          'مقررات الهيئة الادارية',
+                          'دراسات وتدريب',
+                          'مراسيم وصلوات',
+                          'أناشيد وأغاني',
+                          ...libraryFolders.map(([f]) => f),
+                        ])
+                      ).map((f) => (
+                        <option key={f} value={f} />
+                      ))}
+                    </datalist>
                   </div>
                 </div>
 
@@ -1513,19 +1787,40 @@ export default function LibraryManagement({
                   </div>
                 </div>
 
-                {/* File Dropzone */}
+                {/* File Dropzone (Single or Multi-File Batch) */}
                 {uploadType === 'file' && (
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      File (PDF, MP3, DOCX, Image) *
+                      File(s) — Select 1 or multiple (PDF, MP3, WAV, DOCX, Image) *
                     </label>
                     <input
                       type="file"
+                      multiple
                       required
                       accept=".pdf,.mp3,.m4a,.wav,.docx,.doc,.png,.jpg,.jpeg,.svg"
-                      onChange={(e) => setFormFile(e.target.files?.[0] || null)}
+                      onChange={(e) => {
+                        const list = Array.from(e.target.files || [])
+                        setFormFiles(list)
+                        setFormFile(list[0] || null)
+                        if (list.length === 1) {
+                          const inferred = inferArchiveMetadataFromFilename(list[0].name)
+                          if (!formTitle.trim()) setFormTitle(inferred.title)
+                          setFormYear(inferred.year)
+                          setFormCategory(inferred.category)
+                          if (!formFolder.trim()) setFormFolder(inferred.folder)
+                          if (!formTags.trim() && inferred.tags) setFormTags(inferred.tags)
+                        }
+                      }}
                       className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-800 hover:file:bg-teal-100 border border-slate-200 rounded-xl p-1"
                     />
+                    {formFiles.length > 1 && (
+                      <p className="text-[10px] text-teal-700 font-bold mt-1">
+                        {formFiles.length} files queued — each will auto-detect year & title (folder/category above apply if set, or auto-detect).
+                      </p>
+                    )}
+                    {uploadProgress && (
+                      <p className="text-[11px] text-teal-800 font-bold mt-1">{uploadProgress}</p>
+                    )}
                   </div>
                 )}
 
@@ -1680,6 +1975,38 @@ export default function LibraryManagement({
                       value={formAuthor}
                       onChange={(e) => setFormAuthor(e.target.value)}
                       className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-medium"
+                    />
+                  </div>
+                </div>
+
+                {/* Year & Folder */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Document Year
+                    </label>
+                    <input
+                      type="number"
+                      min="1950"
+                      max="2100"
+                      placeholder="2026"
+                      value={formYear}
+                      onChange={(e) => setFormYear(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Folder
+                    </label>
+                    <input
+                      type="text"
+                      list="library-folders-list"
+                      placeholder="e.g. تعاميم ادارية"
+                      value={formFolder}
+                      onChange={(e) => setFormFolder(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-700 font-bold text-slate-900"
                     />
                   </div>
                 </div>
