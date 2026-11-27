@@ -113,9 +113,11 @@ export async function POST(req: NextRequest) {
 
       if (ft.includes('audio') || fn.endsWith('.mp3') || fn.endsWith('.m4a') || fn.endsWith('.wav')) {
         mediaType = 'audio'
+      } else if (ft.includes('video') || fn.endsWith('.mp4') || fn.endsWith('.mov') || fn.endsWith('.webm')) {
+        mediaType = 'doc'
       } else if (ft.includes('image') || fn.endsWith('.png') || fn.endsWith('.jpg') || fn.endsWith('.jpeg') || fn.endsWith('.svg')) {
         mediaType = 'image'
-      } else if (ft.includes('word') || fn.endsWith('.doc') || fn.endsWith('.docx')) {
+      } else if (ft.includes('word') || ft.startsWith('text/') || fn.endsWith('.doc') || fn.endsWith('.docx') || fn.endsWith('.txt') || fn.endsWith('.srt')) {
         mediaType = 'doc'
       } else {
         mediaType = 'pdf'

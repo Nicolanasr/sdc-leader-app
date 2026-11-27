@@ -33,6 +33,10 @@ import {
   Calendar,
   FolderOpen,
   Image as ImageIcon,
+  LayoutGrid,
+  List,
+  ChevronLeft,
+  Eye,
 } from 'lucide-react'
 import Link from 'next/link'
 import { matchesLebaneseSearch } from '@/utils/arabicSearch'
@@ -179,6 +183,9 @@ export default function LibraryManagement({
   const [selectedBranch, setSelectedBranch] = useState<string>('all')
   const [selectedYear, setSelectedYear] = useState<string>('all')
   const [selectedFolder, setSelectedFolder] = useState<string>('all')
+  const [selectedTag, setSelectedTag] = useState<string>('all')
+  const [libraryViewMode, setLibraryViewMode] = useState<'list' | 'grid'>('list')
+  const [showAllLibraryFiles, setShowAllLibraryFiles] = useState(false)
   const [searchQuery, setSearchQuery] = useState<string>('')
 
   // Event Media Archive facet filters
@@ -274,6 +281,7 @@ export default function LibraryManagement({
 
   // Song Lyrics / Details Drawer Modal
   const [viewingSong, setViewingSong] = useState<ArchiveItem | null>(null)
+  const [previewItem, setPreviewItem] = useState<ArchiveItem | null>(null)
   const [lyricsTab, setLyricsTab] = useState<'lyrics' | 'chords'>('lyrics')
   const [copiedLyrics, setCopiedLyrics] = useState(false)
 
@@ -526,6 +534,7 @@ export default function LibraryManagement({
         if (yr !== selectedYear) return false
       }
       if (selectedFolder !== 'all' && (item.folder_name?.trim() || '') !== selectedFolder) return false
+      if (selectedTag !== 'all' && !(item.tags || []).some((t) => t.toLowerCase() === selectedTag.toLowerCase())) return false
       if (searchQuery.trim()) {
         const yr = item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4)
         const hay = `${item.title} ${item.description || ''} ${item.author_composer || ''} ${item.folder_name || ''} ${yr} ${item.tags.join(' ')} ${item.lyrics_text || ''}`
@@ -533,7 +542,29 @@ export default function LibraryManagement({
       }
       return true
     })
-  }, [itemsList, selectedCategory, selectedBranch, selectedYear, selectedFolder, searchQuery])
+  }, [itemsList, selectedCategory, selectedBranch, selectedYear, selectedFolder, selectedTag, searchQuery])
+
+  const topTags = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of itemsList) {
+      for (const t of item.tags || []) {
+        const clean = t.trim()
+        if (clean && !/^\d{4}$/.test(clean)) counts.set(clean, (counts.get(clean) || 0) + 1)
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+  }, [itemsList])
+
+  const showFolderBrowser =
+    !showAllLibraryFiles &&
+    !searchQuery.trim() &&
+    selectedFolder === 'all' &&
+    selectedCategory === 'all' &&
+    selectedTag === 'all' &&
+    selectedBranch === 'all' &&
+    libraryFolders.length > 0
 
   // Handle Audio Playback
   const handleTogglePlaySong = (song: ArchiveItem) => {
@@ -582,6 +613,21 @@ export default function LibraryManagement({
     const m = Math.floor(secs / 60)
     const s = Math.floor(secs % 60)
     return `${m}:${s < 10 ? '0' : ''}${s}`
+  }
+
+  const getPreviewEmbedUrl = (item: ArchiveItem): string | null => {
+    if (item.youtube_url) {
+      const yt = item.youtube_url.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{6,})/)
+      if (yt?.[1]) return `https://www.youtube.com/embed/${yt[1]}`
+    }
+    const driveId =
+      item.drive_file_id ||
+      item.file_url?.match(/\/file\/d\/([^/]+)/)?.[1] ||
+      item.file_url?.match(/[?&]id=([^&]+)/)?.[1]
+    if (driveId) {
+      return `https://drive.google.com/file/d/${driveId}/preview`
+    }
+    return item.file_url || null
   }
 
   // Handle Copy Lyrics
@@ -1268,18 +1314,258 @@ export default function LibraryManagement({
               )
             })}
           </div>
+
+          {/* Quick Tag Chips & List/Grid Toggle */}
+          {topTags.length > 0 && (
+            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 flex-1">
+                {selectedTag !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTag('all')}
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold bg-teal-800 text-white shrink-0 flex items-center gap-1"
+                  >
+                    <span>#{selectedTag}</span>
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+                {topTags
+                  .filter(([t]) => t.toLowerCase() !== selectedTag.toLowerCase())
+                  .map(([tag, count]) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setSelectedTag(tag)}
+                      className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 hover:bg-teal-50 text-slate-600 hover:text-teal-900 border border-slate-200/70 shrink-0 transition-colors"
+                    >
+                      #{tag} <span className="opacity-60">{count}</span>
+                    </button>
+                  ))}
+              </div>
+
+              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setLibraryViewMode('list')}
+                  className={`p-1.5 rounded-lg transition-colors ${
+                    libraryViewMode === 'list' ? 'bg-white text-teal-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title="Compact List View"
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLibraryViewMode('grid')}
+                  className={`p-1.5 rounded-lg transition-colors ${
+                    libraryViewMode === 'grid' ? 'bg-white text-teal-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  title="Card Grid View"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* ── RESOURCES LIST / GRID (Mobile Native Feel) ── */}
-        {filteredItems.length === 0 ? (
+        {/* ── FOLDER-FIRST BROWSER OR RESOURCES LIST / GRID ── */}
+        {showFolderBrowser ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
+                Folders ({libraryFolders.length}) {selectedYear !== 'all' ? `• ${selectedYear}` : ''}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAllLibraryFiles(true)}
+                className="text-xs font-bold text-teal-800 hover:underline"
+              >
+                Show all {filteredItems.length} files →
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {libraryFolders.map(([folder, count]) => (
+                <button
+                  key={folder}
+                  type="button"
+                  onClick={() => setSelectedFolder(folder)}
+                  className="bg-white hover:bg-teal-50/40 rounded-2xl border border-slate-200/90 hover:border-teal-300 p-3.5 flex items-center justify-between gap-3 text-left transition-all shadow-2xs active:scale-[0.99] cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-600 flex items-center justify-center shrink-0">
+                      <FolderArchive className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p dir="auto" className="text-sm font-bold text-slate-900 truncate">
+                        {folder}
+                      </p>
+                      <p className="text-[11px] text-slate-500 font-medium">
+                        {count} {count === 1 ? 'file' : 'files'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 shrink-0">
+                    {count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {/* Breadcrumb / Back to Folders */}
+            {libraryFolders.length > 0 && (
+              <div className="flex items-center justify-between gap-2 px-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFolder('all')
+                    setSelectedCategory('all')
+                    setSelectedTag('all')
+                    setSelectedBranch('all')
+                    setSearchQuery('')
+                    setShowAllLibraryFiles(false)
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-teal-800 hover:text-teal-950"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  <span>All Folders</span>
+                </button>
+                <span className="text-xs font-bold text-slate-500 truncate">
+                  {selectedFolder !== 'all' ? `${selectedFolder} • ` : ''}
+                  {filteredItems.length} {filteredItems.length === 1 ? 'file' : 'files'}
+                </span>
+              </div>
+            )}
+
+            {filteredItems.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2 shadow-xs">
             <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
               <BookOpen className="h-5 w-5" />
             </div>
             <h3 className="font-bold text-slate-800 text-sm">No resources found</h3>
             <p className="text-xs text-slate-400 max-w-xs mx-auto">
-              Try switching category or clearing search terms.
+              Try switching folder, tag, or clearing search terms.
             </p>
+          </div>
+        ) : libraryViewMode === 'list' ? (
+          <div className="bg-white rounded-2xl border border-slate-200/90 divide-y divide-slate-100 overflow-hidden shadow-2xs">
+            {filteredItems.map((item) => {
+              const isSong = item.category === 'songs_chansonnier'
+              const isThisPlaying = playingSong?.id === item.id && isPlaying
+              const isVideo = Boolean(item.mime_type?.startsWith('video/')) || item.media_type === 'youtube'
+
+              return (
+                <div
+                  key={item.id}
+                  className="p-3 sm:px-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                      {item.media_type === 'audio' ? (
+                        <Headphones className="h-4 w-4 text-amber-700" />
+                      ) : isVideo ? (
+                        <Video className="h-4 w-4 text-purple-700" />
+                      ) : item.media_type === 'image' ? (
+                        <ImageIcon className="h-4 w-4 text-emerald-700" />
+                      ) : (
+                        <FileText className="h-4 w-4 text-teal-800" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p dir="auto" className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                        {item.title}
+                      </p>
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate">
+                        <span>{item.folder_name || item.category.replace(/_/g, ' ')}</span>
+                        <span>•</span>
+                        <span>{item.document_year || item.created_at.slice(0, 4)}</span>
+                        {!item.file_url && !item.youtube_url && (
+                          <span className="text-amber-700 font-bold">• No file attached</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {item.file_url && item.media_type === 'audio' && (
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePlaySong(item)}
+                        className="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center gap-1"
+                      >
+                        {isThisPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                        <span className="hidden sm:inline">{isThisPlaying ? 'Pause' : 'Play'}</span>
+                      </button>
+                    )}
+
+                    {isSong && (item.lyrics_text || item.chords_text) && (
+                      <button
+                        type="button"
+                        onClick={() => setViewingSong(item)}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
+                      >
+                        Lyrics
+                      </button>
+                    )}
+
+                    {item.file_url || item.youtube_url ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewItem(item)}
+                          className="px-2.5 py-1.5 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-xs font-bold flex items-center gap-1"
+                        >
+                          <Eye className="h-3 w-3" />
+                          <span>Preview</span>
+                        </button>
+                        <a
+                          href={item.file_url || item.youtube_url || '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-teal-900 hover:bg-teal-50 transition-colors"
+                          title="Open in New Tab"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </>
+                    ) : canManage ? (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(item)}
+                        className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold flex items-center gap-1"
+                      >
+                        <Upload className="h-3 w-3" />
+                        <span>Attach</span>
+                      </button>
+                    ) : null}
+
+                    {canManage && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(item)}
+                          className="p-1.5 text-slate-400 hover:text-teal-800 hover:bg-teal-50 rounded-lg transition-colors"
+                          title="Edit Resource"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteItem(item.id, item.title)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                          title="Delete Resource"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1323,6 +1609,12 @@ export default function LibraryManagement({
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-red-100 text-red-900 flex items-center gap-0.5">
                             <Video className="h-2.5 w-2.5" />
                             <span>YouTube</span>
+                          </span>
+                        )}
+                        {item.mime_type?.startsWith('video/') && item.media_type !== 'youtube' && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 flex items-center gap-0.5">
+                            <Video className="h-2.5 w-2.5" />
+                            <span>Video</span>
                           </span>
                         )}
                         {item.media_type === 'pdf' && (
@@ -1412,17 +1704,29 @@ export default function LibraryManagement({
                         </a>
                       )}
 
-                      {/* Open File Link */}
-                      {item.file_url && item.media_type !== 'audio' && (
-                        <a
-                          href={item.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100 text-xs font-bold transition-colors flex items-center gap-1 truncate"
-                        >
-                          <ExternalLink className="h-3 w-3 shrink-0" />
-                          <span className="truncate">Open File</span>
-                        </a>
+                      {/* Preview & Open File Link */}
+                      {(item.file_url || item.youtube_url) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewItem(item)}
+                            className="px-2.5 py-1.5 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-xs font-bold transition-colors flex items-center gap-1 shrink-0"
+                          >
+                            <Eye className="h-3 w-3 shrink-0" />
+                            <span>Preview</span>
+                          </button>
+                          {item.file_url && item.media_type !== 'audio' && (
+                            <a
+                              href={item.file_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1.5 rounded-lg border border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100 transition-colors shrink-0"
+                              title="Open in New Tab"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </>
                       )}
                     </div>
 
@@ -1451,6 +1755,8 @@ export default function LibraryManagement({
                 </div>
               )
             })}
+          </div>
+        )}
           </div>
         )}
         </>
@@ -1971,7 +2277,7 @@ export default function LibraryManagement({
                       type="file"
                       multiple
                       required
-                      accept=".pdf,.mp3,.m4a,.wav,.docx,.doc,.png,.jpg,.jpeg,.svg"
+                      accept=".pdf,.txt,.srt,.mp3,.m4a,.wav,.mp4,.mov,.webm,.docx,.doc,.png,.jpg,.jpeg,.svg"
                       onChange={(e) => {
                         const list = Array.from(e.target.files || [])
                         setFormFiles(list)
@@ -2208,7 +2514,7 @@ export default function LibraryManagement({
                   </label>
                   <input
                     type="file"
-                    accept=".pdf,.mp3,.m4a,.wav,.docx,.doc,.png,.jpg,.jpeg,.svg"
+                    accept=".pdf,.txt,.srt,.mp3,.m4a,.wav,.mp4,.mov,.webm,.docx,.doc,.png,.jpg,.jpeg,.svg"
                     onChange={(e) => setFormFile(e.target.files?.[0] || null)}
                     className="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-teal-50 file:text-teal-800 hover:file:bg-teal-100 border border-slate-200 rounded-xl p-1"
                   />
@@ -2302,6 +2608,69 @@ export default function LibraryManagement({
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* ── IN-APP FILE PREVIEW MODAL ── */}
+        {previewItem && (
+          <div
+            data-modal="true"
+            className="fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
+            onClick={() => setPreviewItem(null)}
+          >
+            <div
+              className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+                <div className="min-w-0">
+                  <h3 dir="auto" className="text-sm font-black text-slate-900 truncate">
+                    {previewItem.title}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {previewItem.folder_name || previewItem.category.replace(/_/g, ' ')} •{' '}
+                    {previewItem.document_year || previewItem.created_at.slice(0, 4)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {(previewItem.file_url || previewItem.youtube_url) && (
+                    <a
+                      href={previewItem.file_url || previewItem.youtube_url || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-xs font-bold flex items-center gap-1"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Open Tab</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPreviewItem(null)}
+                    className="p-1.5 rounded-xl bg-slate-200/70 hover:bg-slate-200 text-slate-700"
+                    aria-label="Close preview"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 bg-slate-100 relative">
+                {getPreviewEmbedUrl(previewItem) ? (
+                  <iframe
+                    src={getPreviewEmbedUrl(previewItem)!}
+                    title={previewItem.title}
+                    className="w-full h-full border-0"
+                    allow="autoplay; fullscreen"
+                    allowFullScreen
+                  />
+                ) : (
+                  <div className="h-full flex items-center justify-center text-xs text-slate-500">
+                    No preview URL available for this resource.
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
