@@ -88,14 +88,26 @@ export default function EventCalendar({ events, onEventClick }: EventCalendarPro
     return days
   }, [year, month])
 
-  // Map events to day strings YYYY-MM-DD
+  // Map events to every day YYYY-MM-DD they span (supports multi-day camps/trainings)
   const eventsByDay = useMemo(() => {
     const map: Record<string, EventItem[]> = {}
     for (const ev of events) {
       if (!ev.start_time) continue
-      const dateStr = formatLocalDateKey(ev.start_time)
-      if (!map[dateStr]) map[dateStr] = []
-      map[dateStr].push(ev)
+      const startKey = formatLocalDateKey(ev.start_time)
+      const endKey = ev.end_time ? formatLocalDateKey(ev.end_time) : startKey
+      if (!startKey) continue
+
+      const [sy, sm, sd] = startKey.split('-').map(Number)
+      const [ey, em, ed] = (endKey >= startKey ? endKey : startKey).split('-').map(Number)
+      const cur = new Date(sy, sm - 1, sd)
+      const end = new Date(ey, em - 1, ed)
+
+      for (let i = 0; i < 60 && cur <= end; i++) {
+        const key = formatLocalDateKey(cur)
+        if (!map[key]) map[key] = []
+        map[key].push(ev)
+        cur.setDate(cur.getDate() + 1)
+      }
     }
     return map
   }, [events])
