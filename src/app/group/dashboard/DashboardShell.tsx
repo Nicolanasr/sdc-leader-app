@@ -42,7 +42,7 @@ export default function DashboardShell({ groupName, currentRole, roles, userName
     }
 
     return (
-        <div className="flex h-screen bg-slate-50 text-slate-900 overflow-hidden relative">
+        <div className="flex h-[100dvh] bg-slate-50 text-slate-900 overflow-hidden relative">
             {/* Mobile backdrop overlay */}
             {isMobileOpen && (
                 <div

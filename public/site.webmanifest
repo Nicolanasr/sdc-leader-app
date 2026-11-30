@@ -19,7 +19,7 @@
   "theme_color": "#06231e",
   "background_color": "#06231e",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "scope": "/",
   "start_url": "/group/dashboard"
 }

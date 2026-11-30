@@ -80,26 +80,32 @@ export default function NotificationPrompt() {
     }
 
     let timer: ReturnType<typeof setTimeout> | null = null
-    if (isPermissionDefault && !isSnoozed) {
-      // Show prompt after a short delay once page loads
-      timer = setTimeout(() => setShowPrompt(true), 2000)
-    }
 
-    // B. Check if already granted, and sync with current user if logged in
-    if (Notification.permission === 'granted') {
-      supabase.auth.getUser().then(({ data: { user } }) => {
-        if (user) {
-          syncSubscriptionWithUser(user.id)
-        }
-      })
-    }
+    // Only prompt or sync after the user is logged in
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return
+      if (isPermissionDefault && !isSnoozed) {
+        timer = setTimeout(() => setShowPrompt(true), 2000)
+      }
+      if (Notification.permission === 'granted') {
+        syncSubscriptionWithUser(user.id)
+      }
+    })
 
-    // C. Listen for auth changes (e.g. user just logged in!)
+    // Listen for auth changes (e.g. user just logged in or signed out)
     const {
       data: { subscription: authListener },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_OUT') {
+        setShowPrompt(false)
+        return
+      }
       if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user) {
-        syncSubscriptionWithUser(session.user.id)
+        if (Notification.permission === 'granted') {
+          syncSubscriptionWithUser(session.user.id)
+        } else if (Notification.permission === 'default' && !isSnoozed) {
+          setShowPrompt(true)
+        }
       }
     })
 

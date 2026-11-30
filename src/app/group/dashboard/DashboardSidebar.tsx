@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { X, Landmark, Users, Layers, ClipboardList, Calendar, Wallet, Package, UtensilsCrossed, Megaphone, BookOpen, Award, Clock, User, BellRing } from 'lucide-react'
+import { X, Landmark, Users, UserPlus, Layers, ClipboardList, Calendar, Wallet, Package, UtensilsCrossed, Megaphone, BookOpen, Award, Clock, User, BellRing } from 'lucide-react'
 import { FEATURES } from '@/config/features'
 
 interface Props {
@@ -56,6 +56,7 @@ export default function DashboardSidebar({ groupName, currentRole, roles = [], p
   const canAccessLeaders = !isMember && hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'])
   const canAccessTroops = !isMember && hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'])
   const canAccessMembers = isUnitSecretary || hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'ka2ed_fer2a', 'mouse3ed_ka2ed_fer2a', 'chef_troupe', 'configurator'])
+  const canAccessLeads = !isMember && hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'mas2oul_intime2', 'configurator'])
   const canAccessAttendance = isUnitSecretary || hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'ka2ed_fer2a', 'mouse3ed_ka2ed_fer2a', 'chef_troupe', 'configurator'])
   const canAccessEvents = true
   const canAccessFinances = isUnitTreasurer || hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_sandou2_group', 'ka2ed_fer2a', 'mouse3ed_ka2ed_fer2a', 'chef_troupe', 'configurator'])
@@ -122,6 +123,10 @@ export default function DashboardSidebar({ groupName, currentRole, roles = [], p
 
         {canAccessMembers && (
           navLink('/group/dashboard/members', isMember ? 'Unit Youth Roster' : 'Youth Roster', <Users className="h-4 w-4" />, pathname === '/group/dashboard/members', onClose)
+        )}
+
+        {canAccessLeads && (
+          navLink('/group/dashboard/leads', 'Join / Leads', <UserPlus className="h-4 w-4" />, pathname.startsWith('/group/dashboard/leads'), onClose)
         )}
 
         {FEATURES.scoutProgression && !isMember && canAccessMembers && (

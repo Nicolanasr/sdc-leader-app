@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Landmark, Calendar, Users, ClipboardList, Menu, Wallet, User, Package } from 'lucide-react'
+import { Landmark, Calendar, Users, UserPlus, ClipboardList, Menu, Wallet, User, Package } from 'lucide-react'
 import { FEATURES } from '@/config/features'
 
 interface Props {
@@ -26,6 +26,10 @@ export default function MobileBottomNav({ currentRole, roles = [], patrolRole, o
   const canAccessMembers = hasRole([
     'chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 
     'ka2ed_fer2a', 'mouse3ed_ka2ed_fer2a', 'chef_troupe', 'configurator'
+  ])
+  const canAccessLeads = !isMember && hasRole([
+    'chef_groupe', 'assistant_chef_groupe', 'amin_serr_group',
+    'mas2oul_intime2', 'configurator'
   ])
 
   const isTreasurer = hasRole(['amin_sandou2_group'])
@@ -101,6 +105,15 @@ export default function MobileBottomNav({ currentRole, roles = [], patrolRole, o
                 href: '/group/dashboard/members',
                 icon: Users,
                 active: pathname.startsWith('/group/dashboard/members'),
+              },
+            ]
+          : canAccessLeads
+          ? [
+              {
+                label: 'Leads',
+                href: '/group/dashboard/leads',
+                icon: UserPlus,
+                active: pathname.startsWith('/group/dashboard/leads'),
               },
             ]
           : []),

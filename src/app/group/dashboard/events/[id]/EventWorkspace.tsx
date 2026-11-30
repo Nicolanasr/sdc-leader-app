@@ -1337,6 +1337,57 @@ export default function EventWorkspace({
         }
     }
 
+    const handleSelectAllFilteredRoster = async () => {
+        const missingMembers = filteredGroupMembers.filter((m) => !currentParticipantMemberIds.has(m.id))
+        if (missingMembers.length === 0) return
+
+        const inserts = missingMembers.map((m) => ({
+            event_id: eventItem.id,
+            member_id: m.id,
+            attendance_status: 'absent',
+            parent_consent: 'pending',
+            fee_paid: 0,
+            payment_status: 'unpaid',
+        }))
+
+        const { data: newParts, error } = await supabase
+            .from('event_participants')
+            .insert(inserts)
+            .select('*, members(id, first_name, last_name, troop_id, current_rank)')
+
+        if (!error && newParts) {
+            setEventItem((prev) => ({
+                ...prev,
+                event_participants: [...(prev.event_participants || []), ...newParts],
+            }))
+            showStatus(`Added ${newParts.length} scout(s) to the roster.`, 'success')
+        } else if (error) {
+            showStatus(error.message || 'Failed to select all scouts.', 'error')
+        }
+    }
+
+    const handleClearFilteredRoster = async () => {
+        const filteredIds = new Set(filteredGroupMembers.map((m) => m.id))
+        const toRemoveIds = (eventItem.event_participants || [])
+            .filter((p) => filteredIds.has(p.member_id))
+            .map((p) => p.member_id)
+        if (toRemoveIds.length === 0) return
+
+        const { error } = await supabase
+            .from('event_participants')
+            .delete()
+            .eq('event_id', eventItem.id)
+            .in('member_id', toRemoveIds)
+
+        if (!error) {
+            const removeSet = new Set(toRemoveIds)
+            setEventItem((prev) => ({
+                ...prev,
+                event_participants: (prev.event_participants || []).filter((p) => !removeSet.has(p.member_id)),
+            }))
+        }
+    }
+
     const handleRemoveParticipant = async (participantId: string) => {
         await supabase.from('event_participants').delete().eq('id', participantId)
         const updatedParts = (eventItem.event_participants || []).filter((p) => p.id !== participantId)
@@ -3473,6 +3524,32 @@ export default function EventWorkspace({
                                 {troops.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                             </select>
                         </div>
+
+                        {/* Bulk Select All / Clear */}
+                        {filteredGroupMembers.length > 0 && (
+                            <div className="flex items-center justify-between text-xs px-1">
+                                <span className="text-slate-500 font-medium">
+                                    Showing {filteredGroupMembers.length} • {filteredGroupMembers.filter((m) => currentParticipantMemberIds.has(m.id)).length} selected
+                                </span>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={handleSelectAllFilteredRoster}
+                                        className="font-bold text-teal-800 hover:underline cursor-pointer"
+                                    >
+                                        Select All ({filteredGroupMembers.length})
+                                    </button>
+                                    <span className="text-slate-300">|</span>
+                                    <button
+                                        type="button"
+                                        onClick={handleClearFilteredRoster}
+                                        className="font-semibold text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
+                                    >
+                                        Clear
+                                    </button>
+                                </div>
+                            </div>
+                        )}
 
                         {/* Scouts List with Checkboxes */}
                         <div className="flex-1 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 p-2 bg-slate-50 space-y-1">

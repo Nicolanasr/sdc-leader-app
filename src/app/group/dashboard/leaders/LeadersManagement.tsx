@@ -460,6 +460,7 @@ export default function LeadersManagement({
       amin_tejhizet_group: 'Amin Tejhizet (Quartermaster)',
       mas2oul_toswir: 'Mas2oul Toswir (Media)',
       mas2oul_nachatet: 'Mas2oul Nachatet (Activities)',
+      mas2oul_intime2: 'Mas2oul Intime2 (Join Leads)',
       mas2oul_mounet: 'Mas2oul Mounet (Supplies)',
       ka2ed_idare: 'Ka2ed Idare (Council)',
       ka2ed_fer2a: 'Ka2ed Fer2a (Troop Leader)',

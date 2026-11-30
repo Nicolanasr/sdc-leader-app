@@ -53,6 +53,7 @@ const ROLE_LABELS: Record<string, { label: string; ar: string }> = {
   amin_mounet_group: { label: 'Responsable Mounet & Provisions (مسؤول المؤونة)', ar: 'مسؤول المؤونة' },
   mas2oul_toswir: { label: 'Responsable Média & Communication (مسؤول الإعلام)', ar: 'مسؤول الإعلام' },
   mas2oul_nachatet: { label: 'Responsable Activités (مسؤول النشاطات)', ar: 'مسؤول النشاطات' },
+  mas2oul_intime2: { label: 'Responsable Recrutement (مسؤول الانتماء)', ar: 'مسؤول الانتماء' },
   ka2ed_idare: { label: 'Chef Administratif (القائد الإداري)', ar: 'القائد الإداري' },
   ka2ed_fer2a: { label: 'Chef d’Unité (قائد الوحدة)', ar: 'قائد الوحدة' },
   mouse3ed_ka2ed_fer2a: { label: 'Assistant Chef d’Unité (مساعد قائد الوحدة)', ar: 'مساعد قائد الوحدة' },
