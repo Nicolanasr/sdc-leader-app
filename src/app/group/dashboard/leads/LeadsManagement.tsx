@@ -648,7 +648,7 @@ export default function LeadsManagement({
       roles={roles}
       userName={userName}
     >
-      <div className="max-w-6xl mx-auto space-y-2.5 sm:space-y-4 pb-20">
+      <div className="w-full max-w-6xl mx-auto space-y-2.5 sm:space-y-4 pb-20">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 px-1 sm:px-0">
           <div>
@@ -754,7 +754,7 @@ export default function LeadsManagement({
         {activeTab === 'form' && (
           <form
             onSubmit={handleQuickSave}
-            className="-mx-2 sm:mx-0 bg-white rounded-none sm:rounded-2xl border-y sm:border border-slate-200 shadow-none sm:shadow-xs px-2.5 py-2.5 sm:p-5 space-y-2.5 sm:space-y-3"
+            className="bg-transparent sm:bg-white rounded-none sm:rounded-2xl border-0 sm:border sm:border-slate-200 shadow-none sm:shadow-xs px-0 py-1 sm:p-5 space-y-2.5 sm:space-y-3"
           >
             {/* Top Bar: Mode Toggle + Sticky Default Event */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-center">
@@ -976,7 +976,7 @@ export default function LeadsManagement({
         ) : (
         <>
         {/* ── FOLLOW-UP FILTER BAR ── */}
-        <div className="-mx-2 sm:mx-0 bg-white rounded-none sm:rounded-2xl border-y sm:border border-slate-200 px-2.5 py-2.5 sm:p-3 space-y-2">
+        <div className="bg-transparent sm:bg-white rounded-none sm:rounded-2xl border-0 sm:border sm:border-slate-200 px-0 py-1 sm:p-3 space-y-2">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="relative sm:col-span-2">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />

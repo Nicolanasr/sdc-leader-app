@@ -47,14 +47,14 @@ export default function DashboardShell({ groupName, currentRole, roles, userName
             {isMobileOpen && (
                 <div
                     onClick={() => setIsMobileOpen(false)}
-                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs md:hidden transition-opacity"
+                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs xl:hidden transition-opacity"
                 />
             )}
 
             {/* Sidebar container */}
             <aside
-                className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-teal-900 text-white flex flex-col transform transition-transform duration-300 ease-in-out md:relative md:w-64 md:translate-x-0 ${
-                    isMobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
+                className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-teal-900 text-white flex flex-col transform transition-transform duration-300 ease-in-out xl:relative xl:w-64 xl:translate-x-0 ${
+                    isMobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full xl:translate-x-0'
                 }`}
             >
                 <DashboardSidebar
@@ -68,7 +68,7 @@ export default function DashboardShell({ groupName, currentRole, roles, userName
             </aside>
 
             {/* Main viewport */}
-            <main className="flex-1 overflow-y-auto flex flex-col min-w-0 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
+            <main className="flex-1 overflow-y-auto flex flex-col min-w-0 pb-[calc(4.75rem+env(safe-area-inset-bottom))] xl:pb-0">
                 <DashboardHeader
                     userName={userName}
                     currentRole={currentRole}

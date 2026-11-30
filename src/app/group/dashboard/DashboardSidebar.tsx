@@ -80,7 +80,7 @@ export default function DashboardSidebar({ groupName, currentRole, roles = [], p
         </div>
         {onClose && (
           <button
-            className="md:hidden text-teal-200 w-10 h-10 flex items-center justify-center rounded-xl hover:bg-teal-800 active:bg-teal-700 transition-colors cursor-pointer"
+            className="xl:hidden text-teal-200 w-10 h-10 flex items-center justify-center rounded-xl hover:bg-teal-800 active:bg-teal-700 transition-colors cursor-pointer"
             onClick={onClose}
             aria-label="Close menu"
           >
