@@ -37,6 +37,8 @@ import {
   List,
   ChevronLeft,
   Eye,
+  Sparkles,
+  Loader2,
 } from 'lucide-react'
 import Link from 'next/link'
 import { matchesLebaneseSearch } from '@/utils/arabicSearch'
@@ -271,6 +273,7 @@ export default function LibraryManagement({
   const [formFiles, setFormFiles] = useState<File[]>([])
   const [uploadProgress, setUploadProgress] = useState<string | null>(null)
   const [uploadPercent, setUploadPercent] = useState<number | null>(null)
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Edit modal states
@@ -682,6 +685,67 @@ export default function LibraryManagement({
           />
         </div>
       </div>
+    )
+  }
+
+  const handleAnalyzeFileMetadata = async () => {
+    const driveId = editingItem?.drive_file_id || editingItem?.file_url?.match(/\/file\/d\/([^/]+)/)?.[1] || ''
+    if (!formFile && !driveId) return
+
+    setIsAnalyzing(true)
+    try {
+      const fd = new FormData()
+      if (formFile) fd.append('file', formFile)
+      else if (driveId) fd.append('driveFileId', driveId)
+      fd.append('existingFolders', JSON.stringify(allExistingFolders))
+      fd.append('existingTags', JSON.stringify(allExistingTags))
+
+      const res = await fetch('/api/group/library/analyze', { method: 'POST', body: fd })
+      const data = await res.json()
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Could not analyze file.')
+      }
+
+      if (data.title) setFormTitle(data.title)
+      if (data.category) setFormCategory(data.category)
+      if (data.folder_name) {
+        setFormFolder(data.folder_name)
+        setIsCreatingFolder(false)
+      }
+      if (data.document_year) setFormYear(String(data.document_year))
+      if (Array.isArray(data.tags) && data.tags.length > 0) setFormTags(data.tags.join(', '))
+      if (data.description) setFormDescription(data.description)
+
+      setStatusMessage({ text: 'Metadata suggested from file content! Review and save.', type: 'success' })
+    } catch (err: any) {
+      setStatusMessage({ text: err?.message || 'Failed to analyze file.', type: 'error' })
+    } finally {
+      setIsAnalyzing(false)
+      setTimeout(() => setStatusMessage(null), 5000)
+    }
+  }
+
+  const renderAnalyzeButton = (hasFileOrDrive: boolean) => {
+    if (!hasFileOrDrive) return null
+    return (
+      <button
+        type="button"
+        onClick={handleAnalyzeFileMetadata}
+        disabled={isAnalyzing || isSubmitting}
+        className="mt-2 w-full py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 text-amber-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+      >
+        {isAnalyzing ? (
+          <>
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <span>Analyzing file content…</span>
+          </>
+        ) : (
+          <>
+            <Sparkles className="h-3.5 w-3.5 text-amber-700" />
+            <span>Analyze File &amp; Fill Metadata</span>
+          </>
+        )}
+      </button>
     )
   }
 
@@ -2301,6 +2365,7 @@ export default function LibraryManagement({
                     {uploadProgress && (
                       <p className="text-[11px] text-teal-800 font-bold mt-1">{uploadProgress}</p>
                     )}
+                    {formFiles.length <= 1 && renderAnalyzeButton(Boolean(formFile))}
                   </div>
                 )}
 
@@ -2523,6 +2588,7 @@ export default function LibraryManagement({
                       Current file attached on Google Drive. Uploading a new file will replace it.
                     </p>
                   )}
+                  {renderAnalyzeButton(Boolean(formFile || editingItem.drive_file_id || editingItem.file_url))}
                 </div>
 
                 {/* YouTube URL */}
