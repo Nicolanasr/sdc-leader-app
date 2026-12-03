@@ -254,6 +254,7 @@ export default function LibraryManagement({
 
   // Upload modal states
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
+  const [isIosShareGuideOpen, setIsIosShareGuideOpen] = useState(false)
   const [uploadType, setUploadType] = useState<'file' | 'url'>('file')
   const [formTitle, setFormTitle] = useState('')
   const [formDescription, setFormDescription] = useState('')
@@ -994,13 +995,24 @@ export default function LibraryManagement({
           </div>
 
           {canManage && archiveView === 'library' && (
-            <button
-              onClick={() => setIsUploadModalOpen(true)}
-              className="bg-teal-800 hover:bg-teal-700 active:scale-95 text-white font-bold px-3.5 py-2 min-h-[38px] rounded-xl text-xs shadow-2xs transition-all flex items-center gap-1 shrink-0"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span><span className="hidden sm:inline">Add</span> Resource</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsIosShareGuideOpen(true)}
+                className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold px-2.5 py-2 min-h-[38px] rounded-xl text-xs transition-all flex items-center gap-1 shrink-0"
+                title="Share from WhatsApp on iPhone"
+              >
+                <Link2 className="h-3.5 w-3.5 text-teal-800" />
+                <span className="hidden sm:inline">iPhone Share</span>
+              </button>
+              <button
+                onClick={() => setIsUploadModalOpen(true)}
+                className="bg-teal-800 hover:bg-teal-700 active:scale-95 text-white font-bold px-3.5 py-2 min-h-[38px] rounded-xl text-xs shadow-2xs transition-all flex items-center gap-1 shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span><span className="hidden sm:inline">Add</span> Resource</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -2737,6 +2749,51 @@ export default function LibraryManagement({
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+        {/* ── IPHONE APPLE SHORTCUT SHARE GUIDE MODAL ── */}
+        {isIosShareGuideOpen && (
+          <div
+            data-modal="true"
+            className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4"
+            onClick={() => setIsIosShareGuideOpen(false)}
+          >
+            <div
+              className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <h3 className="text-base font-black text-slate-900">Share from WhatsApp (iPhone)</h3>
+                <button
+                  type="button"
+                  onClick={() => setIsIosShareGuideOpen(false)}
+                  className="text-slate-400 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Create a 1-time Apple <strong>Shortcut</strong> to send any PDF or photo directly from WhatsApp&apos;s Share Sheet into the Archive (auto-analyzed &amp; filed):
+              </p>
+              <ol className="text-xs text-slate-700 space-y-2 list-decimal pl-4">
+                <li>Open the <strong>Shortcuts</strong> app → <strong>+</strong> → tap <strong>(i)</strong> → enable <strong>Show in Share Sheet</strong> (PDFs &amp; Images).</li>
+                <li>Add action <strong>Get Contents of URL</strong>:
+                  <code className="block mt-1 p-1.5 rounded bg-slate-100 text-[11px] break-all">
+                    {typeof window !== 'undefined' ? `${window.location.origin}/api/group/library/quick-share` : '/api/group/library/quick-share'}
+                  </code>
+                </li>
+                <li>Set Method to <strong>POST</strong>, Request Body to <strong>Form</strong>, add Field <code>file</code> = <em>Shortcut Input</em>.</li>
+                <li>Add Header <code>x-share-token</code> set to your <code>LIBRARY_QUICK_SHARE_TOKEN</code> env secret.</li>
+                <li>Optionally add <strong>Show Notification</strong> with <em>Contents of URL</em>.</li>
+              </ol>
+              <button
+                type="button"
+                onClick={() => setIsIosShareGuideOpen(false)}
+                className="w-full py-2 rounded-xl bg-teal-800 text-white text-xs font-bold"
+              >
+                Got it
+              </button>
             </div>
           </div>
         )}
