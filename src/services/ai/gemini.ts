@@ -29,6 +29,7 @@ const TOOL_LABELS: Record<string, string> = {
   check_inventory_or_pantry: '📦 Quartermaster & Pantry Stock',
   get_treasury_summary: '💰 Treasury & Dues Ledger',
   get_leadership_structure: '⚜️ Leadership Hierarchy & Council',
+  search_library_archive: '📚 Scout Library & Archive Search',
 }
 
 // ── Google GenAI Tool Declarations using official SDK Types ──
@@ -168,6 +169,32 @@ const SCOUT_TOOLS: Tool[] = [
             troop_name: {
               type: Type.STRING,
               description: 'Optional troop/unit name to filter leaders by (e.g. "Zaharat", "Ahiram", "Jaramiz", "Ra3")',
+            },
+          },
+        },
+      },
+      {
+        name: 'search_library_archive',
+        description:
+          'Search the Scout Library & Archive (circulars, invitations, board decisions, training documents, ceremonials, songs, lyrics, and extracted document text) in Arabic, French, English, or Lebanese Franco/Arabizi.',
+        parameters: {
+          type: Type.OBJECT,
+          properties: {
+            query: {
+              type: Type.STRING,
+              description: 'Keywords or phrase to search for (e.g. "wardiye eftiteh", "ta3mim 40", "kandersteg", "nachid")',
+            },
+            year: {
+              type: Type.NUMBER,
+              description: 'Optional 4-digit document year to filter by (e.g. 2026)',
+            },
+            folder: {
+              type: Type.STRING,
+              description: 'Optional folder name to filter by (e.g. "تعاميم ادارية", "دعوات واعلانات")',
+            },
+            limit: {
+              type: Type.NUMBER,
+              description: 'Max number of matching documents to return (defaults to 10)',
             },
           },
         },

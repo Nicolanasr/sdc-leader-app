@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
       document_year: new Date().getFullYear(),
       tags: [String(new Date().getFullYear())] as string[],
       description: null as string | null,
+      searchable_text: null as string | null,
     }
 
     // Analyze content with Gemini when file <= 20 MB and GEMINI_API_KEY is available
@@ -112,29 +113,41 @@ export async function POST(req: NextRequest) {
       folderName: meta.folder_name,
     })
 
-    const { data: inserted, error: dbError } = await adminDb
+    const insertPayload = {
+      group_id: groupId,
+      title: meta.title,
+      description: meta.description,
+      category: meta.category,
+      branch_scope: 'all',
+      media_type: mediaType,
+      file_url: fileUrl,
+      drive_file_id: driveFileId,
+      tags: meta.tags,
+      document_year: meta.document_year,
+      folder_name: meta.folder_name,
+      file_size_bytes: file.size,
+      mime_type: mimeType,
+      uploaded_by: userId,
+    }
+
+    let { data: inserted, error: dbError } = await adminDb
       .from('group_archive_items')
-      .insert({
-        group_id: groupId,
-        title: meta.title,
-        description: meta.description,
-        category: meta.category,
-        branch_scope: 'all',
-        media_type: mediaType,
-        file_url: fileUrl,
-        drive_file_id: driveFileId,
-        tags: meta.tags,
-        document_year: meta.document_year,
-        folder_name: meta.folder_name,
-        file_size_bytes: file.size,
-        mime_type: mimeType,
-        uploaded_by: userId,
-      })
+      .insert({ ...insertPayload, searchable_text: meta.searchable_text })
       .select('id, title, folder_name, document_year, category, file_url')
       .single()
 
-    if (dbError) {
-      return NextResponse.json({ error: dbError.message }, { status: 500 })
+    if (dbError && dbError.message?.includes('searchable_text')) {
+      const retry = await adminDb
+        .from('group_archive_items')
+        .insert(insertPayload)
+        .select('id, title, folder_name, document_year, category, file_url')
+        .single()
+      inserted = retry.data
+      dbError = retry.error
+    }
+
+    if (dbError || !inserted) {
+      return NextResponse.json({ error: dbError?.message || 'Insert failed' }, { status: 500 })
     }
 
     return NextResponse.json({

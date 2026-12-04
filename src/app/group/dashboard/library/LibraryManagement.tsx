@@ -76,6 +76,7 @@ export interface ArchiveItem {
   tags: string[]
   document_year?: number | null
   folder_name?: string | null
+  searchable_text?: string | null
   file_size_bytes?: number | null
   mime_type?: string | null
   uploaded_by?: string | null
@@ -267,6 +268,7 @@ export default function LibraryManagement({
   const [formTags, setFormTags] = useState('')
   const [formYear, setFormYear] = useState(new Date().getFullYear().toString())
   const [formFolder, setFormFolder] = useState('')
+  const [formSearchableText, setFormSearchableText] = useState('')
   const [isCreatingFolder, setIsCreatingFolder] = useState(false)
   const [tagSearchInput, setTagSearchInput] = useState('')
   const [isTagsDropdownOpen, setIsTagsDropdownOpen] = useState(false)
@@ -541,7 +543,7 @@ export default function LibraryManagement({
       if (selectedTag !== 'all' && !(item.tags || []).some((t) => t.toLowerCase() === selectedTag.toLowerCase())) return false
       if (searchQuery.trim()) {
         const yr = item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4)
-        const hay = `${item.title} ${item.description || ''} ${item.author_composer || ''} ${item.folder_name || ''} ${yr} ${item.tags.join(' ')} ${item.lyrics_text || ''}`
+        const hay = `${item.title} ${item.description || ''} ${item.author_composer || ''} ${item.folder_name || ''} ${yr} ${item.tags.join(' ')} ${item.lyrics_text || ''} ${item.searchable_text || ''}`
         if (!matchesLebaneseSearch(hay, searchQuery)) return false
       }
       return true
@@ -716,6 +718,7 @@ export default function LibraryManagement({
       if (data.document_year) setFormYear(String(data.document_year))
       if (Array.isArray(data.tags) && data.tags.length > 0) setFormTags(data.tags.join(', '))
       if (data.description) setFormDescription(data.description)
+      if (data.searchable_text) setFormSearchableText(data.searchable_text)
 
       setStatusMessage({ text: 'Metadata suggested from file content! Review and save.', type: 'success' })
     } catch (err: any) {
@@ -809,6 +812,7 @@ export default function LibraryManagement({
         fd.append('tags', formTags)
         if (formYear.trim()) fd.append('documentYear', formYear.trim())
         if (formFolder.trim()) fd.append('folderName', formFolder.trim())
+        if (formSearchableText.trim()) fd.append('searchableText', formSearchableText.trim())
 
         if (uploadType === 'url' && formYoutubeUrl) {
           fd.append('youtubeUrl', formYoutubeUrl)
@@ -837,6 +841,7 @@ export default function LibraryManagement({
       setFormTags('')
       setFormYear(new Date().getFullYear().toString())
       setFormFolder('')
+      setFormSearchableText('')
       setIsCreatingFolder(false)
       setTagSearchInput('')
       setIsTagsDropdownOpen(false)
@@ -869,6 +874,7 @@ export default function LibraryManagement({
     setFormTags((item.tags || []).join(', '))
     setFormYear(item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4))
     setFormFolder(item.folder_name || '')
+    setFormSearchableText(item.searchable_text || '')
     setIsCreatingFolder(false)
     setTagSearchInput('')
     setIsTagsDropdownOpen(false)
@@ -895,6 +901,7 @@ export default function LibraryManagement({
       fd.append('tags', formTags)
       if (formYear.trim()) fd.append('documentYear', formYear.trim())
       fd.append('folderName', formFolder.trim())
+      if (formSearchableText.trim()) fd.append('searchableText', formSearchableText.trim())
 
       if (formYoutubeUrl) fd.append('youtubeUrl', formYoutubeUrl)
       if (formLyrics) fd.append('lyricsText', formLyrics)

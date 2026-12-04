@@ -78,6 +78,7 @@ export async function POST(req: NextRequest) {
     const rawYear = (formData.get('documentYear') as string)?.trim() || ''
     const parsedYear = /^\d{4}$/.test(rawYear) ? parseInt(rawYear, 10) : null
     const folderName = (formData.get('folderName') as string)?.trim() || null
+    const searchableText = (formData.get('searchableText') as string)?.trim() || null
     const groupName = (formData.get('groupName') as string)?.trim() || 'Scout Group'
     const file = formData.get('file') as File | null
 
@@ -198,6 +199,7 @@ export async function POST(req: NextRequest) {
         tags,
         document_year: parsedYear,
         folder_name: folderName,
+        ...(searchableText ? { searchable_text: searchableText } : {}),
         file_size_bytes: fileSizeBytes,
         mime_type: mimeType,
         uploaded_by: user.id,

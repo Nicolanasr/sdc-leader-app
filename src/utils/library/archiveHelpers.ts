@@ -147,7 +147,8 @@ export async function analyzeBufferWithGemini(params: {
   "folder_name": "choose the best matching folder from ${JSON.stringify(params.existingFolders)}, or a short clean Arabic folder name if none fits",
   "document_year": 2026,
   "tags": ["3 to 6 concise tags, preferring existing tags from ${JSON.stringify(params.existingTags)} plus year and Franco equivalent if helpful"],
-  "description": "1 concise line summarizing reference number, date, and key subject"
+  "description": "1 concise line summarizing reference number, date, and key subject",
+  "extracted_text": "clean transcription of the key text, names, groups, dates, locations, and reference numbers inside the file (up to 3000 characters) for full-text search"
 }`
 
   const ai = new GoogleGenAI({ apiKey })
@@ -186,6 +187,7 @@ export async function analyzeBufferWithGemini(params: {
         document_year: documentYear,
         tags,
         description: String(parsed.description || '').trim() || null,
+        searchable_text: String(parsed.extracted_text || '').trim().slice(0, 4000) || null,
       }
     } catch (err) {
       lastError = err

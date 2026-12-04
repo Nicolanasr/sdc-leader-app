@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/utils/supabase/admin'
+import { matchesLebaneseSearch } from '@/utils/arabicSearch'
 
 export interface ToolContext {
   groupId: string
@@ -950,6 +951,67 @@ export async function executeToolCall(
             groupCouncil,
             troopLeaders: filteredTroopLeaders,
             totalLeaders: rawList.length,
+          },
+        }
+      }
+
+      case 'search_library_archive': {
+        const query = String(args.query || '').trim()
+        const year = args.year ? Number(args.year) : null
+        const folder = String(args.folder || '').trim()
+        const limit = Number(args.limit) || 10
+
+        let res = await supabase
+          .from('group_archive_items')
+          .select('id, title, description, category, folder_name, document_year, tags, lyrics_text, searchable_text, file_url, youtube_url, media_type')
+          .eq('group_id', groupId)
+          .eq('is_deleted', false)
+          .order('created_at', { ascending: false })
+
+        if (res.error && res.error.message?.includes('searchable_text')) {
+          res = await supabase
+            .from('group_archive_items')
+            .select('id, title, description, category, folder_name, document_year, tags, lyrics_text, file_url, youtube_url, media_type')
+            .eq('group_id', groupId)
+            .eq('is_deleted', false)
+            .order('created_at', { ascending: false }) as typeof res
+        }
+
+        if (res.error) throw res.error
+
+        let rows = (res.data || []) as Array<Record<string, any>>
+        if (year) {
+          rows = rows.filter((r) => Number(r.document_year) === year)
+        }
+        if (folder) {
+          rows = rows.filter((r) => r.folder_name && matchesLebaneseSearch(String(r.folder_name), folder))
+        }
+        if (query) {
+          rows = rows.filter((r) => {
+            const hay = `${r.title || ''} ${r.description || ''} ${r.folder_name || ''} ${r.document_year || ''} ${(r.tags || []).join(' ')} ${r.lyrics_text || ''} ${r.searchable_text || ''}`
+            return matchesLebaneseSearch(hay, query)
+          })
+        }
+
+        const matches = rows.slice(0, limit).map((r) => ({
+          id: r.id,
+          title: r.title,
+          category: r.category,
+          folder: r.folder_name || null,
+          year: r.document_year || null,
+          mediaType: r.media_type,
+          description: r.description || null,
+          tags: r.tags || [],
+          fileUrl: r.file_url || r.youtube_url || null,
+          contentSnippet: r.searchable_text ? String(r.searchable_text).slice(0, 400) : null,
+        }))
+
+        return {
+          success: true,
+          data: {
+            totalMatches: rows.length,
+            returnedCount: matches.length,
+            items: matches,
           },
         }
       }
