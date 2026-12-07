@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { X, Landmark, Users, UserPlus, Layers, ClipboardList, Calendar, Wallet, Package, UtensilsCrossed, Megaphone, BookOpen, Award, Clock, User, BellRing } from 'lucide-react'
+import { X, Landmark, Users, UserPlus, Layers, ClipboardList, Calendar, Wallet, Package, UtensilsCrossed, Megaphone, BookOpen, Award, Clock, User, BellRing, History } from 'lucide-react'
 import { FEATURES } from '@/config/features'
 import { getMenuPermissions } from '@/config/permissions'
 
@@ -51,6 +51,7 @@ export default function DashboardSidebar({ groupName, currentRole, roles = [], p
     canAccessFinances,
     canAccessInventory,
     canAccessPantry,
+    canAccessAuditLogs,
   } = getMenuPermissions(currentRole, roles, patrolRole)
 
   return (
@@ -153,6 +154,10 @@ export default function DashboardSidebar({ groupName, currentRole, roles = [], p
 
         {canAccessPantry && (
           navLink('/group/dashboard/pantry', 'Provisions & Pantry', <UtensilsCrossed className="h-4 w-4" />, pathname.startsWith('/group/dashboard/pantry'), onClose)
+        )}
+
+        {canAccessAuditLogs && (
+          navLink('/group/dashboard/audit-logs', 'Activity & Audit Log', <History className="h-4 w-4" />, pathname.startsWith('/group/dashboard/audit-logs'), onClose)
         )}
 
 
