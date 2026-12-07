@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Landmark, Calendar, Users, UserPlus, ClipboardList, Menu, Wallet, User, Package } from 'lucide-react'
 import { FEATURES } from '@/config/features'
+import { getMenuPermissions } from '@/config/permissions'
 
 interface Props {
   currentRole: string
@@ -14,25 +15,17 @@ interface Props {
 
 export default function MobileBottomNav({ currentRole, roles = [], patrolRole, onOpenMenu }: Props) {
   const pathname = usePathname()
-  const allRoles = Array.from(new Set([currentRole, ...roles].filter(Boolean)))
-  const isMember = allRoles.includes('scout_member') && allRoles.length === 1
+  const {
+    allUserRoles: allRoles,
+    isMember,
+    isUnitSecretary,
+    isUnitTreasurer,
+    isUnitQuartermaster,
+    canAccessMembers,
+    canAccessLeads,
+  } = getMenuPermissions(currentRole, roles, patrolRole)
 
-  const isUnitSecretary = isMember && patrolRole === 'amin_serr'
-  const isUnitTreasurer = isMember && patrolRole === 'sandou2'
-  const isUnitQuartermaster = isMember && patrolRole === 'tejhizet'
-
-  const hasRole = (targetRoles: string[]) => allRoles.some((r) => targetRoles.includes(r))
-
-  const canAccessMembers = hasRole([
-    'chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 
-    'ka2ed_fer2a', 'mouse3ed_ka2ed_fer2a', 'chef_troupe', 'configurator'
-  ])
-  const canAccessLeads = !isMember && hasRole([
-    'chef_groupe', 'assistant_chef_groupe', 'amin_serr_group',
-    'mas2oul_intime2', 'configurator'
-  ])
-
-  const isTreasurer = hasRole(['amin_sandou2_group'])
+  const isTreasurer = allRoles.includes('amin_sandou2_group')
 
   const navItems = isMember
     ? [

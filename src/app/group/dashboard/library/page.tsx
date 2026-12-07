@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { redirect } from 'next/navigation'
 import LibraryManagement from './LibraryManagement'
+import { collectUserRoles, hasPermission } from '@/config/permissions'
 
 export default async function LibraryPage() {
   const supabase = await createClient()
@@ -12,13 +13,7 @@ export default async function LibraryPage() {
   } = await supabase.auth.getUser()
 
   const role = user?.app_metadata?.role || 'scout_member'
-  const roles: string[] = Array.from(
-    new Set([
-      role,
-      ...(user?.app_metadata?.roles || []),
-      ...(user?.app_metadata?.role_scopes || []),
-    ].filter(Boolean))
-  )
+  const roles = collectUserRoles(role, user?.app_metadata?.roles, user?.app_metadata?.role_scopes)
   const groupId = user?.app_metadata?.group_id
 
   if (!user || !groupId) {
@@ -69,7 +64,7 @@ export default async function LibraryPage() {
   }))
 
   // 5. Permissions: Tiered access
-  const canManage = roles.some((r) => ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'].includes(r))
+  const canManage = hasPermission(roles, 'manageLibrary')
 
   // 6. Fetch all archive items for this group
   const { data: archiveItems, error } = await adminDb

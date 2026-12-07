@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { X, Landmark, Users, UserPlus, Layers, ClipboardList, Calendar, Wallet, Package, UtensilsCrossed, Megaphone, BookOpen, Award, Clock, User, BellRing } from 'lucide-react'
 import { FEATURES } from '@/config/features'
+import { getMenuPermissions } from '@/config/permissions'
 
 interface Props {
   groupName: string
@@ -35,33 +36,22 @@ const navLink = (href: string, label: string, icon: React.ReactNode, active: boo
 export default function DashboardSidebar({ groupName, currentRole, roles = [], patrolRole, onClose, onLogout }: Props) {
   const pathname = usePathname()
 
-  // Collect all roles held by the user
-  const allUserRoles = Array.from(
-    new Set([
-      currentRole,
-      ...(Array.isArray(roles) ? roles : []),
-    ].filter(Boolean))
-  )
-
-  const isMember = allUserRoles.includes('scout_member') && allUserRoles.length === 1
-
-  const isUnitSecretary = isMember && patrolRole === 'amin_serr'
-  const isUnitTreasurer = isMember && patrolRole === 'sandou2'
-  const isUnitQuartermaster = isMember && patrolRole === 'tejhizet'
-
-  const hasRole = (targetRoles: string[]) => allUserRoles.some((r) => targetRoles.includes(r))
-
-  // Role permissions per view (Evaluates union of all roles held by user)
-  const canAccessCommunications = !isMember && hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'])
-  const canAccessLeaders = !isMember && hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'])
-  const canAccessTroops = !isMember && hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'])
-  const canAccessMembers = isUnitSecretary || hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'ka2ed_fer2a', 'mouse3ed_ka2ed_fer2a', 'chef_troupe', 'configurator'])
-  const canAccessLeads = !isMember && hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'mas2oul_intime2', 'configurator'])
-  const canAccessAttendance = isUnitSecretary || hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'ka2ed_fer2a', 'mouse3ed_ka2ed_fer2a', 'chef_troupe', 'configurator'])
-  const canAccessEvents = true
-  const canAccessFinances = isUnitTreasurer || hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_sandou2_group', 'ka2ed_fer2a', 'mouse3ed_ka2ed_fer2a', 'chef_troupe', 'configurator'])
-  const canAccessInventory = isUnitQuartermaster || hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_tejhizet_group', 'configurator'])
-  const canAccessPantry = !isMember && hasRole(['chef_groupe', 'assistant_chef_groupe', 'amin_mounet_group', 'mas2oul_mounet', 'amin_serr_group', 'configurator'])
+  const {
+    isMember,
+    isUnitSecretary,
+    isUnitTreasurer,
+    isUnitQuartermaster,
+    canAccessCommunications,
+    canAccessLeaders,
+    canAccessTroops,
+    canAccessMembers,
+    canAccessLeads,
+    canAccessAttendance,
+    canAccessEvents,
+    canAccessFinances,
+    canAccessInventory,
+    canAccessPantry,
+  } = getMenuPermissions(currentRole, roles, patrolRole)
 
   return (
     <div className="flex flex-col h-full">

@@ -196,3 +196,55 @@ export async function analyzeBufferWithGemini(params: {
 
   throw lastError || new Error('All Gemini models failed to analyze file.')
 }
+
+export async function extractSearchableTextBestEffort(params: {
+  buffer: Buffer
+  mimeType: string
+  fileName: string
+}): Promise<string | null> {
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey || params.buffer.length === 0 || params.buffer.length > 20 * 1024 * 1024) {
+    return null
+  }
+
+  let mimeType = params.mimeType
+  if (!mimeType || mimeType === 'application/octet-stream') {
+    const lower = params.fileName.toLowerCase()
+    if (lower.endsWith('.pdf')) mimeType = 'application/pdf'
+    else if (lower.endsWith('.png')) mimeType = 'image/png'
+    else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) mimeType = 'image/jpeg'
+    else if (lower.endsWith('.txt') || lower.endsWith('.srt')) mimeType = 'text/plain'
+  }
+
+  // Only extract from PDFs, images, and text files (skip audio/video)
+  if (!mimeType.includes('pdf') && !mimeType.startsWith('image/') && !mimeType.startsWith('text/')) {
+    return null
+  }
+
+  if (mimeType.startsWith('text/')) {
+    return params.buffer.toString('utf8').replace(/^\uFEFF/, '').trim().slice(0, 4000) || null
+  }
+
+  const ai = new GoogleGenAI({ apiKey })
+  const base64Data = params.buffer.toString('base64')
+  const prompt = `Transcribe the key text, names, groups, dates, locations, and reference numbers in this file (${params.fileName}) as plain text (up to 3500 characters) for search indexing.`
+
+  for (const model of LIBRARY_MODEL_CANDIDATES) {
+    try {
+      const res = await ai.models.generateContent({
+        model,
+        contents: [
+          {
+            role: 'user',
+            parts: [{ inlineData: { mimeType, data: base64Data } }, { text: prompt }],
+          },
+        ],
+      })
+      const txt = (res.text || '').trim().slice(0, 4000)
+      if (txt) return txt
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null
+}

@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { redirect } from 'next/navigation'
 import LeadsManagement from './LeadsManagement'
+import { collectUserRoles, hasPermission } from '@/config/permissions'
 
 export const metadata = {
   title: 'Join & Recruitment Leads • Scouts des Cèdres',
@@ -16,29 +17,14 @@ export default async function LeadsPage() {
   } = await supabase.auth.getUser()
 
   const role = user?.app_metadata?.role || 'scout_member'
-  const roles: string[] = Array.from(
-    new Set(
-      [
-        role,
-        ...(user?.app_metadata?.roles || []),
-        ...(user?.app_metadata?.role_scopes || []),
-      ].filter(Boolean)
-    )
-  )
+  const roles = collectUserRoles(role, user?.app_metadata?.roles, user?.app_metadata?.role_scopes)
   const groupId = user?.app_metadata?.group_id
 
   if (!user || !groupId) {
     redirect('/login?message=Unauthorized. Leader access only.')
   }
 
-  const allowedRoles = [
-    'chef_groupe',
-    'assistant_chef_groupe',
-    'amin_serr_group',
-    'mas2oul_intime2',
-    'configurator',
-  ]
-  if (!roles.some((r) => allowedRoles.includes(r))) {
+  if (!hasPermission(roles, 'leads')) {
     redirect('/group/dashboard?message=Access to Join Leads is restricted.')
   }
 

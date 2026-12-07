@@ -3,6 +3,7 @@ import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { google } from 'googleapis'
 import { Readable } from 'stream'
+import { extractSearchableTextBestEffort } from '@/utils/library/archiveHelpers'
 
 async function getOrCreateSubfolder(drive: any, parentId: string, folderName: string): Promise<string> {
   const sanitized = folderName.replace(/['\\]/g, '').trim()
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
     const rawYear = (formData.get('documentYear') as string)?.trim() || ''
     const parsedYear = /^\d{4}$/.test(rawYear) ? parseInt(rawYear, 10) : null
     const folderName = (formData.get('folderName') as string)?.trim() || null
-    const searchableText = (formData.get('searchableText') as string)?.trim() || null
+    let searchableText = (formData.get('searchableText') as string)?.trim() || null
     const groupName = (formData.get('groupName') as string)?.trim() || 'Scout Group'
     const file = formData.get('file') as File | null
 
@@ -143,6 +144,13 @@ export async function POST(req: NextRequest) {
       // Convert File stream to buffer for Google Drive
       const arrayBuffer = await file.arrayBuffer()
       const buffer = Buffer.from(arrayBuffer)
+      if (!searchableText) {
+        searchableText = await extractSearchableTextBestEffort({
+          buffer,
+          mimeType,
+          fileName: file.name,
+        }).catch(() => null)
+      }
       const stream = new Readable()
       stream.push(buffer)
       stream.push(null)

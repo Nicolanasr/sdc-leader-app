@@ -14,6 +14,7 @@ import DashboardSidebar from '../DashboardSidebar'
 import { toLocalDatetimeInputValue, formatDateDisplay, formatTimeDisplay } from '@/utils/dateTimeUtils'
 import { triggerRoleNotification, triggerNotification } from '@/utils/notifications'
 import { matchesLebaneseSearch } from '@/utils/arabicSearch'
+import { hasPermission } from '@/config/permissions'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Leader {
@@ -245,6 +246,20 @@ export default function EventsManagement({
             return true
         })
     }, [events, eventSearch, eventTimeFilter, eventDateFrom, eventDateTo])
+
+    const { upcomingEvents, pastEvents } = useMemo(() => {
+        const now = Date.now()
+        const upcoming: EventItem[] = []
+        const past: EventItem[] = []
+        for (const ev of filteredEvents) {
+            const endMs = new Date(ev.end_time || ev.start_time).getTime()
+            if (endMs >= now) upcoming.push(ev)
+            else past.push(ev)
+        }
+        upcoming.sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())
+        past.sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime())
+        return { upcomingEvents: upcoming, pastEvents: past }
+    }, [filteredEvents])
 
     // Map events to FullCalendar format
     const calendarEvents = useMemo(() => {
@@ -823,25 +838,22 @@ export default function EventsManagement({
                 </div>
             )}
 
-            {/* Events Grid */}
+            {/* Events Grid (Upcoming first nearest->latest, visually split from Past Events) */}
             {viewMode === 'grid' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-                    {filteredEvents.length === 0 ? (
-                        <div className="col-span-full p-10 bg-white border border-slate-200 rounded-2xl text-center text-slate-400 text-sm">
-                            {events.length === 0
-                                ? 'No events or camps logged yet. Click + Event above to start!'
-                                : 'No events match your search or date filter.'}
-                        </div>
-                    ) : (
-                        filteredEvents.map((ev: EventItem) => {
+                filteredEvents.length === 0 ? (
+                    <div className="p-10 bg-white border border-slate-200 rounded-2xl text-center text-slate-400 text-sm">
+                        {events.length === 0
+                            ? 'No events or camps logged yet. Click + Event above to start!'
+                            : 'No events match your search or date filter.'}
+                    </div>
+                ) : (() => {
+                    const renderEventCard = (ev: EventItem) => {
                             const troopName = troops.find((t: Troop) => t.id === ev.troop_id)?.name
                             const leaderStaff = (ev.event_staff || []).find((s: EventStaff) => s.event_role === 'ka2ed_mouskhayyam')?.profiles?.full_name
                             const startDateStr = formatDateDisplay(ev.start_time)
                             const totalParticipants = (ev.event_participants || []).length
                             const presentCount = (ev.event_participants || []).filter((p: EventParticipant) => p.attendance_status === 'present').length
-                            const isGroupEventEditor = allUserRoles.some((r) =>
-                                ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'mas2oul_nachatet', 'configurator'].includes(r)
-                            )
+                            const isGroupEventEditor = hasPermission(allUserRoles, 'manageEvents')
                             const isEventLeader = (ev.event_staff || []).some(
                                 (s: EventStaff) =>
                                     s.profile_id === userProfileId &&
@@ -978,9 +990,55 @@ export default function EventsManagement({
                                     </div>
                                 </div>
                             )
-                        })
-                    )}
-                </div>
+                    }
+
+                    return (
+                        <div className="space-y-6">
+                            {upcomingEvents.length > 0 && (
+                                <div className="space-y-3">
+                                    <div className="flex items-center justify-between px-1">
+                                        <h2 className="text-xs font-black uppercase tracking-wider text-teal-900 flex items-center gap-2">
+                                            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                                            <span>Upcoming Events ({upcomingEvents.length})</span>
+                                        </h2>
+                                        <span className="text-[11px] font-semibold text-slate-400">Nearest → Latest</span>
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+                                        {upcomingEvents.map(renderEventCard)}
+                                    </div>
+                                </div>
+                            )}
+
+                            {upcomingEvents.length > 0 && pastEvents.length > 0 && (
+                                <div className="relative py-1">
+                                    <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                                        <div className="w-full border-t border-slate-200" />
+                                    </div>
+                                    <div className="relative flex justify-center">
+                                        <span className="bg-slate-50 px-3 text-[11px] font-black uppercase tracking-wider text-slate-400">
+                                            Past Events
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {pastEvents.length > 0 && (
+                                <div className="space-y-3 opacity-90">
+                                    {upcomingEvents.length === 0 && (
+                                        <div className="flex items-center justify-between px-1">
+                                            <h2 className="text-xs font-black uppercase tracking-wider text-slate-500">
+                                                Past Events ({pastEvents.length})
+                                            </h2>
+                                        </div>
+                                    )}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+                                        {pastEvents.map(renderEventCard)}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )
+                })()
             )}
 
             {/* ── CONFIRM DELETE EVENT MODAL (GMAIL-STYLE POPUP) ── */}

@@ -43,17 +43,9 @@ button {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Ensure inputs on mobile don't trigger iOS auto-zoom */
-@media (max-width: 640px) {
-  input[type="text"],
-  input[type="number"],
-  input[type="email"],
-  input[type="password"],
-  input[type="search"],
-  input[type="tel"],
-  input[type="url"],
-  input[type="date"],
-  input[type="datetime-local"],
+/* Ensure inputs on mobile & small tablets don't trigger iOS auto-zoom */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea {
     font-size: 16px !important;
