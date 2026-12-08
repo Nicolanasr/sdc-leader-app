@@ -1,13 +1,18 @@
 /**
- * Matches queries in English, French, Arabic, or Lebanese Arabizi (chat language)
- * against mixed-language text (e.g. "eftiteh" -> "افتتاح", "moukhayyam" -> "مخيّم").
+ * Multilingual, Arabizi, phonetic, and fuzzy search engine.
+ * Supports English, French (accent-folded), Arabic (diacritic-folded),
+ * and Lebanese Arabizi (e.g. "etihad" -> "اتحاد", "eftiteh" -> "افتتاح")
+ * with relevance scoring and typo tolerance.
  */
 
 const ARABIC_DIACRITICS = /[\u064B-\u065F\u0670\u0640]/g
 const ARABIC_DIGITS = /[٠-٩]/g
+const LATIN_DIACRITICS = /[\u0300-\u036f]/g
 
 export function normalizeArabic(input: string): string {
   return input
+    .normalize('NFD')
+    .replace(LATIN_DIACRITICS, '')
     .toLowerCase()
     .replace(ARABIC_DIACRITICS, '')
     .replace(ARABIC_DIGITS, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
@@ -77,19 +82,101 @@ function toPhoneticSkeleton(raw: string): string {
     .trim()
 }
 
-export function matchesLebaneseSearch(haystack: string, query: string): boolean {
+function tokenizeWords(normalized: string): string[] {
+  return normalized
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+}
+
+function boundedLevenshtein(a: string, b: string, maxDist: number): number {
+  const la = a.length
+  const lb = b.length
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1
+  if (a === b) return 0
+
+  let prev = Array.from({ length: lb + 1 }, (_, j) => j)
+  for (let i = 1; i <= la; i++) {
+    const curr = [i]
+    let rowMin = i
+    for (let j = 1; j <= lb; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      const val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+      curr[j] = val
+      if (val < rowMin) rowMin = val
+    }
+    if (rowMin > maxDist) return maxDist + 1
+    prev = curr
+  }
+  return prev[lb]
+}
+
+function scoreTokenAgainstWords(
+  tok: string,
+  words: string[],
+  exactScore: number,
+  prefixScore: number,
+  fuzzyScore: number,
+  substringScore: number
+): number {
+  let best = 0
+  const maxDist = tok.length >= 7 ? 2 : tok.length >= 4 ? 1 : 0
+
+  for (const w of words) {
+    if (w === tok) return exactScore
+    if (w.startsWith(tok)) {
+      if (prefixScore > best) best = prefixScore
+      continue
+    }
+    if (tok.length >= 3 && w.includes(tok)) {
+      if (substringScore > best) best = substringScore
+      continue
+    }
+    if (maxDist > 0 && w.length >= 3) {
+      const dist = boundedLevenshtein(tok, w, maxDist)
+      if (dist <= maxDist && fuzzyScore > best) {
+        best = fuzzyScore - (dist - 1) * 4
+      }
+    }
+  }
+  return best
+}
+
+/**
+ * Returns a relevance score (> 0 if matched, 0 if not matched).
+ * Higher scores indicate closer/word-level matches vs loose substring/fuzzy matches.
+ */
+export function scoreLebaneseSearch(haystack: string, query: string): number {
   const q = normalizeArabic(query)
-  if (!q) return true
+  if (!q) return 1
 
   const h = normalizeArabic(haystack)
-  if (h.includes(q)) return true
+  if (!h) return 0
 
-  const qSkel = toPhoneticSkeleton(query)
-  if (!qSkel) return false
+  const hWords = tokenizeWords(h)
+  const hSkelWords = toPhoneticSkeleton(haystack).split(' ').filter(Boolean)
+  const qRawTokens = tokenizeWords(q)
 
-  const hSkel = toPhoneticSkeleton(haystack)
-  const qTokens = qSkel.split(' ').filter((t) => t.length >= 2)
-  if (qTokens.length === 0) return hSkel.includes(qSkel)
+  let totalScore = h.includes(q) ? 80 : 0
 
-  return qTokens.every((tok) => hSkel.includes(tok))
+  if (qRawTokens.length === 0) return totalScore
+
+  for (const qTok of qRawTokens) {
+    let tokBest = scoreTokenAgainstWords(qTok, hWords, 50, 35, 20, 12)
+
+    const qSkel = toPhoneticSkeleton(qTok)
+    if (qSkel) {
+      const skelScore = scoreTokenAgainstWords(qSkel, hSkelWords, 42, 26, 18, 8)
+      if (skelScore > tokBest) tokBest = skelScore
+    }
+
+    if (tokBest === 0) return 0
+    totalScore += tokBest
+  }
+
+  return totalScore
+}
+
+export function matchesLebaneseSearch(haystack: string, query: string): boolean {
+  return scoreLebaneseSearch(haystack, query) > 0
 }

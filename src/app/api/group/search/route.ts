@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
-import { matchesLebaneseSearch } from '@/utils/arabicSearch'
+import { scoreLebaneseSearch } from '@/utils/arabicSearch'
 import { collectUserRoles, hasPermission } from '@/config/permissions'
 
 export interface GlobalSearchResult {
@@ -12,7 +12,19 @@ export interface GlobalSearchResult {
   href: string
 }
 
-const MAX_PER_CATEGORY = 6
+const MAX_PER_CATEGORY = 8
+const MAX_TOTAL_RESULTS = 25
+
+function rankFields(primary: string, secondary: string, body: string, query: string): number {
+  const p = scoreLebaneseSearch(primary, query)
+  const s = secondary ? scoreLebaneseSearch(secondary, query) : 0
+  const b = body ? scoreLebaneseSearch(body, query) : 0
+  if (p === 0 && s === 0 && b === 0) {
+    // Allow multi-word queries split across primary + secondary + body
+    return scoreLebaneseSearch(`${primary} ${secondary} ${body}`, query)
+  }
+  return p * 3 + s * 1.5 + b
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -64,7 +76,7 @@ export async function GET(req: NextRequest) {
             .eq('group_id', groupId)
             .eq('is_deleted', false)
             .eq('is_active', true)
-            .limit(300)
+            .limit(400)
         : Promise.resolve({ data: [] }),
       adminDb
         .from('events')
@@ -72,21 +84,21 @@ export async function GET(req: NextRequest) {
         .eq('group_id', groupId)
         .eq('is_deleted', false)
         .order('start_time', { ascending: false })
-        .limit(150),
+        .limit(200),
       adminDb
         .from('group_archive_items')
         .select('id, title, description, category, file_name, extracted_text')
         .eq('group_id', groupId)
         .eq('is_deleted', false)
         .order('created_at', { ascending: false })
-        .limit(200),
+        .limit(500),
       canPantry
         ? adminDb
             .from('group_pantry_items')
             .select('id, name, category, quantity_available, unit, notes')
             .eq('group_id', groupId)
             .eq('is_deleted', false)
-            .limit(250)
+            .limit(350)
         : Promise.resolve({ data: [] }),
       canInventory
         ? adminDb
@@ -94,36 +106,37 @@ export async function GET(req: NextRequest) {
             .select('id, name, category, location_stored, quantity_total')
             .eq('group_id', groupId)
             .eq('is_deleted', false)
-            .limit(250)
+            .limit(350)
         : Promise.resolve({ data: [] }),
     ])
 
-    const results: GlobalSearchResult[] = []
+    type ScoredHit = GlobalSearchResult & { score: number }
 
-    const memberHits = (membersRes.data || [])
-      .filter((m) =>
-        matchesLebaneseSearch(
-          `${m.first_name || ''} ${m.last_name || ''} ${m.current_rank || ''} ${m.patrol_role || ''}`,
-          q
-        )
-      )
-      .slice(0, MAX_PER_CATEGORY)
-      .map((m) => ({
-        id: `member-${m.id}`,
-        type: 'member' as const,
-        title: `${m.first_name || ''} ${m.last_name || ''}`.trim(),
-        subtitle: [m.current_rank, m.patrol_role].filter(Boolean).join(' • ') || 'Scout Member',
-        href: '/group/dashboard/members',
-      }))
+    const topScored = (hits: ScoredHit[]) =>
+      hits
+        .filter((h) => h.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, MAX_PER_CATEGORY)
 
-    const eventHits = (eventsRes.data || [])
-      .filter((e) =>
-        matchesLebaneseSearch(`${e.title || ''} ${e.event_type || ''} ${e.location || ''}`, q)
-      )
-      .slice(0, MAX_PER_CATEGORY)
-      .map((e) => ({
+    const memberHits: ScoredHit[] = topScored(
+      (membersRes.data || []).map((m) => {
+        const name = `${m.first_name || ''} ${m.last_name || ''}`.trim()
+        const meta = `${m.current_rank || ''} ${m.patrol_role || ''}`.trim()
+        return {
+          id: `member-${m.id}`,
+          type: 'member',
+          title: name,
+          subtitle: [m.current_rank, m.patrol_role].filter(Boolean).join(' • ') || 'Scout Member',
+          href: '/group/dashboard/members',
+          score: rankFields(name, meta, '', q),
+        }
+      })
+    )
+
+    const eventHits: ScoredHit[] = topScored(
+      (eventsRes.data || []).map((e) => ({
         id: `event-${e.id}`,
-        type: 'event' as const,
+        type: 'event',
         title: e.title,
         subtitle: [
           e.start_time ? new Date(e.start_time).toLocaleDateString() : '',
@@ -132,51 +145,58 @@ export async function GET(req: NextRequest) {
           .filter(Boolean)
           .join(' • '),
         href: `/group/dashboard/events/${e.id}`,
+        score: rankFields(e.title || '', `${e.event_type || ''} ${e.location || ''}`, '', q),
       }))
+    )
 
-    const libraryHits = (libraryRes.data || [])
-      .filter((doc) =>
-        matchesLebaneseSearch(
-          `${doc.title || ''} ${doc.description || ''} ${doc.file_name || ''} ${doc.category || ''} ${(doc.extracted_text || '').slice(0, 4000)}`,
-          q
-        )
-      )
-      .slice(0, MAX_PER_CATEGORY)
-      .map((doc) => ({
+    const libraryHits: ScoredHit[] = topScored(
+      (libraryRes.data || []).map((doc) => ({
         id: `library-${doc.id}`,
-        type: 'library' as const,
+        type: 'library',
         title: doc.title || doc.file_name || 'Archive Document',
         subtitle: doc.category?.replace(/_/g, ' ') || 'Library Archive',
         href: '/group/dashboard/library',
+        score: rankFields(
+          `${doc.title || ''} ${doc.file_name || ''}`,
+          `${doc.description || ''} ${doc.category || ''}`,
+          (doc.extracted_text || '').slice(0, 15000),
+          q
+        ),
       }))
+    )
 
-    const pantryHits = (pantryRes.data || [])
-      .filter((p) =>
-        matchesLebaneseSearch(`${p.name || ''} ${p.category || ''} ${p.notes || ''}`, q)
-      )
-      .slice(0, MAX_PER_CATEGORY)
-      .map((p) => ({
+    const pantryHits: ScoredHit[] = topScored(
+      (pantryRes.data || []).map((p) => ({
         id: `pantry-${p.id}`,
-        type: 'pantry' as const,
+        type: 'pantry',
         title: p.name,
         subtitle: `${p.quantity_available ?? 0} ${p.unit || ''}`.trim(),
         href: '/group/dashboard/pantry',
+        score: rankFields(p.name || '', `${p.category || ''} ${p.notes || ''}`, '', q),
       }))
+    )
 
-    const equipmentHits = (inventoryRes.data || [])
-      .filter((eq) =>
-        matchesLebaneseSearch(`${eq.name || ''} ${eq.category || ''} ${eq.location_stored || ''}`, q)
-      )
-      .slice(0, MAX_PER_CATEGORY)
-      .map((eq) => ({
+    const equipmentHits: ScoredHit[] = topScored(
+      (inventoryRes.data || []).map((eq) => ({
         id: `equipment-${eq.id}`,
-        type: 'equipment' as const,
+        type: 'equipment',
         title: eq.name,
         subtitle: [eq.category?.replace(/_/g, ' '), eq.location_stored].filter(Boolean).join(' • '),
         href: '/group/dashboard/inventory',
+        score: rankFields(eq.name || '', `${eq.category || ''} ${eq.location_stored || ''}`, '', q),
       }))
+    )
 
-    results.push(...eventHits, ...memberHits, ...libraryHits, ...pantryHits, ...equipmentHits)
+    const results: GlobalSearchResult[] = [
+      ...eventHits,
+      ...memberHits,
+      ...libraryHits,
+      ...pantryHits,
+      ...equipmentHits,
+    ]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_TOTAL_RESULTS)
+      .map(({ score: _score, ...rest }) => rest)
 
     return NextResponse.json({ results })
   } catch (err) {

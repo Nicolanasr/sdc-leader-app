@@ -1129,9 +1129,11 @@ export default function LibraryManagement({
                   Event Media Matches
                 </h3>
                 {(() => {
-                  const q = searchQuery.trim().toLowerCase()
                   const matches = initialEventMedia.filter((m) =>
-                    `${m.title} ${m.events?.title || ''} ${m.profiles?.full_name || ''}`.toLowerCase().includes(q)
+                    matchesLebaneseSearch(
+                      `${m.title} ${m.events?.title || ''} ${m.profiles?.full_name || ''}`,
+                      searchQuery
+                    )
                   )
                   if (matches.length === 0) return <p className="text-xs text-slate-400">No matching event media.</p>
                   return (
