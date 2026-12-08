@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
         .limit(200),
       adminDb
         .from('group_archive_items')
-        .select('id, title, description, category, file_name, extracted_text')
+        .select('id, title, description, category, tags, author_composer, lyrics_text, searchable_text')
         .eq('group_id', groupId)
         .eq('is_deleted', false)
         .order('created_at', { ascending: false })
@@ -109,6 +109,18 @@ export async function GET(req: NextRequest) {
             .limit(350)
         : Promise.resolve({ data: [] }),
     ])
+
+    for (const [name, res] of [
+      ['members', membersRes],
+      ['events', eventsRes],
+      ['library', libraryRes],
+      ['pantry', pantryRes],
+      ['inventory', inventoryRes],
+    ] as const) {
+      if ('error' in res && res.error) {
+        console.error(`[Global Search:${name}]`, res.error.message)
+      }
+    }
 
     type ScoredHit = GlobalSearchResult & { score: number }
 
@@ -153,13 +165,13 @@ export async function GET(req: NextRequest) {
       (libraryRes.data || []).map((doc) => ({
         id: `library-${doc.id}`,
         type: 'library',
-        title: doc.title || doc.file_name || 'Archive Document',
+        title: doc.title || 'Archive Document',
         subtitle: doc.category?.replace(/_/g, ' ') || 'Library Archive',
         href: '/group/dashboard/library',
         score: rankFields(
-          `${doc.title || ''} ${doc.file_name || ''}`,
-          `${doc.description || ''} ${doc.category || ''}`,
-          (doc.extracted_text || '').slice(0, 15000),
+          doc.title || '',
+          `${doc.description || ''} ${doc.category || ''} ${doc.author_composer || ''} ${(doc.tags || []).join(' ')}`,
+          `${doc.lyrics_text || ''} ${(doc.searchable_text || '').slice(0, 15000)}`,
           q
         ),
       }))
