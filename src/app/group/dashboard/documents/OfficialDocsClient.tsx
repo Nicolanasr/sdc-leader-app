@@ -880,7 +880,7 @@ export default function OfficialDocsClient() {
         <div className={`xl:col-span-7 ${mobileTab === 'edit' ? 'hidden xl:block' : ''}`}>
           <div
             style={{ fontFamily: "'Times New Roman', Times, serif" }}
-            className="bg-white border border-slate-300 shadow-sm rounded-2xl mx-auto w-full max-w-[794px] min-h-[1040px] p-8 sm:p-12 flex flex-col justify-between text-slate-900"
+            className="bg-white border border-slate-300 shadow-sm rounded-2xl mx-auto w-full max-w-[794px] min-h-[700px] sm:min-h-[1040px] p-4 sm:p-10 flex flex-col justify-between text-slate-900"
           >
             <div>
               {/* 3-Column Letterhead */}

@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { collectUserRoles, hasPermission } from '@/config/permissions'
+import DashboardShell from '../DashboardShell'
 import AuditLogsClient from './AuditLogsClient'
 
 export const metadata = {
@@ -26,5 +27,19 @@ export default async function AuditLogsPage() {
     redirect('/group/dashboard?message=Access to Activity & Audit Log is restricted.')
   }
 
-  return <AuditLogsClient />
+  const [groupRes, profileRes] = await Promise.all([
+    supabase.from('groups').select('name').eq('id', groupId).maybeSingle(),
+    supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
+  ])
+
+  return (
+    <DashboardShell
+      groupName={groupRes.data?.name || 'Scouts des Cèdres'}
+      currentRole={role}
+      roles={roles}
+      userName={profileRes.data?.full_name || user.email || 'Leader'}
+    >
+      <AuditLogsClient />
+    </DashboardShell>
+  )
 }
