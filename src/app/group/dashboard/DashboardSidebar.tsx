@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { X, Landmark, Users, UserPlus, Layers, ClipboardList, Calendar, Wallet, Package, UtensilsCrossed, Megaphone, BookOpen, Award, Clock, User, BellRing, History } from 'lucide-react'
+import { X, Landmark, Users, UserPlus, Layers, ClipboardList, Calendar, Wallet, Package, UtensilsCrossed, Megaphone, BookOpen, Award, Clock, User, BellRing, History, FileText } from 'lucide-react'
 import { FEATURES } from '@/config/features'
 import { getMenuPermissions } from '@/config/permissions'
 
@@ -51,6 +51,7 @@ export default function DashboardSidebar({ groupName, currentRole, roles = [], p
     canAccessFinances,
     canAccessInventory,
     canAccessPantry,
+    canAccessOfficialDocs,
     canAccessAuditLogs,
   } = getMenuPermissions(currentRole, roles, patrolRole)
 
@@ -81,7 +82,7 @@ export default function DashboardSidebar({ groupName, currentRole, roles = [], p
       </div>
 
       {/* Nav links */}
-      <nav className="p-4 space-y-1 flex-1">
+      <nav className="p-4 space-y-1 flex-1 overflow-y-auto min-h-0">
         {navLink(
           '/group/dashboard',
           isMember ? 'My Profile' : 'Dashboard Overview',
@@ -143,6 +144,10 @@ export default function DashboardSidebar({ groupName, currentRole, roles = [], p
         )}
 
         {navLink('/group/dashboard/library', 'Library & Archive', <BookOpen className="h-4 w-4" />, pathname.startsWith('/group/dashboard/library'), onClose)}
+
+        {canAccessOfficialDocs && (
+          navLink('/group/dashboard/documents', 'Official Letters (تعميم)', <FileText className="h-4 w-4" />, pathname.startsWith('/group/dashboard/documents'), onClose)
+        )}
 
         {canAccessFinances && (
           navLink('/group/dashboard/finances', isMember ? 'Troop Dues & Treasury' : 'Treasury & Dues', <Wallet className="h-4 w-4" />, pathname.startsWith('/group/dashboard/finances'), onClose)

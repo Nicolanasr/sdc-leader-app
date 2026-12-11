@@ -1,9 +1,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { WifiOff } from 'lucide-react'
+import { WifiOff, RefreshCw } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
+import { readOfflineSnapshot, syncOfflineSnapshot } from '@/lib/offlineCache'
 import DashboardSidebar from './DashboardSidebar'
 import DashboardHeader from './DashboardHeader'
 import MobileBottomNav from './MobileBottomNav'
@@ -22,11 +24,23 @@ interface Props {
 export default function DashboardShell({ groupName, currentRole, roles, userName, patrolRole, children }: Props) {
     const [isMobileOpen, setIsMobileOpen] = useState(false)
     const [isOffline, setIsOffline] = useState(false)
+    const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
     const router = useRouter()
     const supabase = createClient()
 
     useEffect(() => {
-        const update = () => setIsOffline(!navigator.onLine)
+        const cached = readOfflineSnapshot()
+        if (cached?.syncedAt) setLastSyncedAt(cached.syncedAt)
+
+        const update = () => {
+            const offline = !navigator.onLine
+            setIsOffline(offline)
+            if (!offline) {
+                syncOfflineSnapshot(false).then((fresh) => {
+                    if (fresh?.syncedAt) setLastSyncedAt(fresh.syncedAt)
+                })
+            }
+        }
         update()
         window.addEventListener('online', update)
         window.addEventListener('offline', update)
@@ -77,9 +91,20 @@ export default function DashboardShell({ groupName, currentRole, roles, userName
                 />
                 <div className="px-2 sm:px-6 py-2 sm:py-4 flex-1 flex flex-col space-y-2.5 sm:space-y-4 max-w-7xl w-full mx-auto">
                     {isOffline && (
-                        <div className="bg-amber-50 border border-amber-300 text-amber-950 px-3 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-2xs">
-                            <WifiOff className="h-4 w-4 text-amber-700 shrink-0" />
-                            <span>You are offline — changes won&apos;t save until reconnected.</span>
+                        <div className="bg-amber-50 border border-amber-300 text-amber-950 px-3 py-2 rounded-2xl text-xs font-bold flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+                            <div className="flex items-center gap-2">
+                                <WifiOff className="h-4 w-4 text-amber-700 shrink-0" />
+                                <span>
+                                    Offline mode{lastSyncedAt ? ` (synced ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})` : ''} — new edits require connection.
+                                </span>
+                            </div>
+                            <Link
+                                href="/offline"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-bold"
+                            >
+                                <RefreshCw className="h-3 w-3" />
+                                Open Offline Hub
+                            </Link>
                         </div>
                     )}
                     <PWAInstallPrompt />

@@ -34,6 +34,7 @@ export const ROLE_PERMISSIONS = {
   pantry: ['chef_groupe', 'assistant_chef_groupe', 'amin_mounet_group', 'mas2oul_mounet', 'amin_serr_group', 'configurator'],
   manageEvents: ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'mas2oul_nachatet', 'configurator'],
   manageLibrary: ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'],
+  officialDocs: ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'ka2ed_idare', 'configurator'],
   auditLogs: ['chef_groupe', 'assistant_chef_groupe', 'amin_serr_group', 'configurator'],
 } as const
 
@@ -75,6 +76,7 @@ export function getMenuPermissions(currentRole: string, roles: string[] = [], pa
     canAccessPantry: !isMember && hasPermission(allUserRoles, 'pantry'),
     canManageEvents: !isMember && hasPermission(allUserRoles, 'manageEvents'),
     canManageLibrary: !isMember && hasPermission(allUserRoles, 'manageLibrary'),
+    canAccessOfficialDocs: !isMember && hasPermission(allUserRoles, 'officialDocs'),
     canAccessAuditLogs: !isMember && hasPermission(allUserRoles, 'auditLogs'),
   }
 }
