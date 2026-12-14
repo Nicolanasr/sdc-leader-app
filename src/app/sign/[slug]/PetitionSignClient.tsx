@@ -359,7 +359,8 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
       print-color-adjust: exact;
     }
     .page-1 {
-      min-height: 273mm;
+      min-height: 268mm;
+      max-height: 274mm;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -369,20 +370,20 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 10px;
-      padding-bottom: 7px;
+      padding-bottom: 6px;
       border-bottom: 1.5px solid #0f172a;
     }
     .header-left { text-align: left; font-size: 12.5px; line-height: 1.38; font-family: Arial, Helvetica, sans-serif; }
     .header-right { text-align: right; font-size: 13px; line-height: 1.42; font-weight: 700; }
-    .meta { display: flex; justify-content: flex-end; padding-top: 8px; font-size: 12.5px; line-height: 1.5; }
-    .salutation { text-align: center; font-size: 16.5px; font-weight: 700; margin: 10px 0 4px; }
-    .cc { text-align: center; font-size: 13.5px; font-weight: 700; margin-bottom: 12px; }
-    .subject { font-size: 14.5px; font-weight: 700; margin-bottom: 8px; line-height: 1.6; }
-    .greeting { text-align: center; font-size: 14.5px; font-weight: 700; margin-bottom: 10px; }
-    .p { font-size: 14px; line-height: 1.7; margin: 0 0 8px; text-align: justify; }
-    .ol { font-size: 14px; line-height: 1.66; margin: 0 0 8px; padding-right: 22px; }
-    .ol li { margin-bottom: 5px; text-align: justify; }
-    .closing { font-size: 14px; font-weight: 700; margin-top: 14px; text-align: left; }
+    .meta { display: flex; justify-content: flex-end; padding-top: 6px; font-size: 12.5px; line-height: 1.45; }
+    .salutation { text-align: center; font-size: 17px; font-weight: 700; margin: 8px 0 4px; }
+    .cc { text-align: center; font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+    .subject { font-size: 15px; font-weight: 700; margin-bottom: 6px; line-height: 1.55; }
+    .greeting { text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+    .p { font-size: 14.5px; line-height: 1.66; margin: 0 0 6px; text-align: justify; }
+    .ol { font-size: 14.5px; line-height: 1.62; margin: 0 0 6px; padding-right: 22px; }
+    .ol li { margin-bottom: 4px; text-align: justify; }
+    .closing { font-size: 14.5px; font-weight: 700; margin-top: 10px; text-align: left; }
     .footer {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
@@ -599,7 +600,7 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
             </div>
           </div>
 
-          <div dir="rtl" className="space-y-3 text-sm sm:text-base leading-relaxed">
+          <div dir="rtl" className="space-y-3 text-base sm:text-[17px] leading-relaxed">
             <div className="font-bold">
               الموضوع: موقف قيادة فوج سان جان مارك – جبيل من التعامل مع مفوضية جبيل وطلب تدخّل المفوضية العامة
             </div>
