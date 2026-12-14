@@ -347,7 +347,7 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
   <title>كتاب رسمي ص ٢٠٢٦/٤٧</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;700&family=Tinos:wght@400;700&display=swap');
-    @page { size: A4 portrait; margin: 11mm 15mm; }
+    @page { size: A4 portrait; margin: 13mm 16mm; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -359,40 +359,34 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
       print-color-adjust: exact;
     }
     .page-1 {
-      min-height: 268mm;
-      max-height: 274mm;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      display: block;
     }
     .header {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 10px;
-      padding-bottom: 6px;
+      padding-bottom: 8px;
       border-bottom: 1.5px solid #0f172a;
     }
-    .header-left { text-align: left; font-size: 12.5px; line-height: 1.38; font-family: Arial, Helvetica, sans-serif; }
-    .header-right { text-align: right; font-size: 13px; line-height: 1.42; font-weight: 700; }
-    .meta { display: flex; justify-content: flex-end; padding-top: 6px; font-size: 12.5px; line-height: 1.45; }
-    .salutation { text-align: center; font-size: 17px; font-weight: 700; margin: 8px 0 4px; }
-    .cc { text-align: center; font-size: 14px; font-weight: 700; margin-bottom: 10px; }
-    .subject { font-size: 15px; font-weight: 700; margin-bottom: 6px; line-height: 1.55; }
-    .greeting { text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 8px; }
-    .p { font-size: 14.5px; line-height: 1.66; margin: 0 0 6px; text-align: justify; }
-    .ol { font-size: 14.5px; line-height: 1.62; margin: 0 0 6px; padding-right: 22px; }
-    .ol li { margin-bottom: 4px; text-align: justify; }
-    .closing { font-size: 14.5px; font-weight: 700; margin-top: 10px; text-align: left; }
+    .header-left { text-align: left; font-size: 13.5px; line-height: 1.45; font-weight: 400; font-family: Arial, Helvetica, sans-serif; }
+    .header-right { text-align: right; font-size: 14px; line-height: 1.5; font-weight: 400; }
+    .meta { display: flex; justify-content: flex-end; padding-top: 8px; font-size: 13.5px; line-height: 1.55; font-weight: 400; }
+    .salutation { text-align: center; font-size: 18px; font-weight: 700; margin: 14px 0 18px; }
+    .subject { font-size: 15.5px; font-weight: 400; margin-bottom: 8px; line-height: 1.65; }
+    .greeting { font-size: 15.5px; font-weight: 400; padding-right: 70px; margin-bottom: 12px; }
+    .p { font-size: 15.5px; font-weight: 400; line-height: 1.9; margin: 0 0 14px; text-align: justify; }
+    .ol { font-size: 15.5px; font-weight: 400; line-height: 1.85; margin: 0 0 14px; padding-right: 34px; list-style: none; }
+    .ol li { margin-bottom: 10px; text-align: justify; }
     .footer {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
       align-items: center;
       text-align: center;
-      gap: 12px;
-      padding-top: 10px;
-      font-size: 13.5px;
-      font-weight: 700;
+      gap: 14px;
+      padding-top: 38px;
+      font-size: 14.5px;
+      font-weight: 400;
       break-inside: avoid;
       page-break-inside: avoid;
     }
@@ -413,47 +407,47 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
       </div>
     </div>
 
-    <div class="salutation" dir="rtl">حضرة المفوض العام / القيادة العامة لجمعية كشافة الأرز المحترمين،</div>
-    <div class="cc" dir="rtl">نسخة إلى: مفوض منطقة جبيل، القائد رولان نصر</div>
+    <div class="salutation" dir="rtl">حضرة المفوض العام القائد جواد غصوب واعضاء المفوضية العامة المحترمين ،</div>
 
     <div dir="rtl">
-      <div class="subject">الموضوع: موقف قيادة فوج سان جان مارك – جبيل من التعامل مع مفوضية جبيل وطلب تدخّل المفوضية العامة</div>
-      <div class="greeting">تحية كشفية وبعد...</div>
+      <div class="subject">الموضوع : قرار قيادة فوج سان جان مارك – جبيل بقطع العلاقة مع مفوض جبيل وطلب تدخّل المفوضية العامة</div>
+      <div class="greeting">تحية كشفية و بعد...</div>
 
       <p class="p">
         نرفع إليكم هذا الكتاب باسم قيادة فوج سان جان مارك – جبيل مجتمعةً، لنؤكّد أولاً على انتمائنا الراسخ والتزامنا الكامل بجمعية كشافة الأرز وأنظمتها ومبادئها، وعلى علاقتنا الأخوية المتينة مع القيادة العامة وسائر الأفواج، مشدّدين على أنّه لا يوجد لدينا أيّ إشكالٍ مع الجمعية أو مع أيّ فوجٍ آخر.
       </p>
       <p class="p">
-        إلّا أننا نجد أنفسنا مضطرّين لرفع هذا الأمر إلى قيادتكم بسبب التصرّفات المتكرّرة وغير اللائقة الصادرة عن مفوض منطقة جبيل، القائد رولان نصر، في تعامله معنا على الصعيدين الشخصي والكشفي، والتي بلغت مؤخّراً حدّاً لا يمكن القبول به.
+        إلّا أنّنا نجد أنفسنا مضطرّين لرفع هذا الأمر إلى قيادتكم بسبب التصرّفات المتكرّرة وغير اللائقة الصادرة عن مفوض منطقة جبيل، القائد رولان نصر، في تعامله معنا على الصعيدين الشخصي والكشفي، والتي بلغت مؤخّراً حدّاً لا يمكن القبول به.
       </p>
       <p class="p">
         فقد سبق للمفوض المذكور أن طلب من قائدة الفوج إعداد لوائح بأسماء القادة واحتياجاتهم التدريبية تحضيراً لدورةٍ مقرّرة في ١٦ كانون الثاني. وخلال تلك الفترة، ألمّ بنا ظرفٌ إنسانيٌّ وعائليٌّ أليم تمثّل بوفاة طفلٍ (١٢ عاماً) من عائلة مساعد قائد الفوج، ما أثّر بشكلٍ مباشر على قائدة الفوج والقيادة وانشغالهم بمراسم الحداد والعزاء، وأدّى إلى تأخّرٍ غير مقصود في تسليم المطلوب.
       </p>
       <p class="p">
-        وبدلاً من أن يبدي مفوض المنطقة الحدّ الأدنى من التعاطف والأخوّة الكشفية في هذا الظرف، بادر إلى إرسال رسائل صوتية تتضمّن عبارات استخفافٍ وتقليلِ احترامٍ وتهكّمٍ بحق قائدة الفوج وعملها القيادي (علماً أن التسجيلات الصوتية محفوظة لدينا وجاهزة لتقديمها للمفوضية العامة عند الطلب).
+        وبدلاً من أن يبدي مفوض المنطقة الحدّ الأدنى من التعاطف والأخوّة الكشفية في هذا الظرف، بادر إلى إرسال رسائل صوتية تتضمّن عبارات استخفافٍ وتقليلِ احترامٍ وتهكّمٍ بحق قائدة الفوج وعملها القيادي (علماً أنّ التسجيلات الصوتية محفوظة لدينا وجاهزة لتقديمها للمفوضية العامة عند الطلب).
       </p>
+    </div>
+    </div>
+
+    <div class="page-break" dir="rtl" style="padding-top:6mm;">
       <p class="p">
         إنّ قيادة فوج سان جان مارك – جبيل، بكامل أعضائها وبالإجماع، ترفض رفضاً قاطعاً هذا الأسلوب الذي يسيء إلى كرامة القادة وإلى الروح الكشفية، وبناءً عليه نعلن ما يلي:
       </p>
 
-      <ol class="ol">
-        <li><strong>مطالبة المفوضية العامة بالتدخّل الفوري</strong> للنظر في هذه التجاوزات ومساءلة مفوض منطقة جبيل، القائد رولان نصر، عمّا بدر منه من إساءة متكررة.</li>
-        <li><strong>تعليق أيّ تعاملٍ إداريٍّ أو كشفيٍّ أو مشاركةٍ في أنشطة ودورات مفوضية جبيل</strong> بشكلٍ كامل، طالما أنّ القائد رولان نصر يتولّى مهام مفوض المنطقة.</li>
-        <li><strong>استمرار الفوج</strong> في نشاطاته الداخلية وتعاونه المباشر والكامل مع الجمعية الأم والمفوضية العامة وسائر الأفواج، وفاءً لوعدنا الكشفي ولمسيرة الجمعية.</li>
-      </ol>
+      <ul class="ol">
+        <li>١- مطالبة المفوضية العامة بالتدخّل الفوري للنظر في هذه التجاوزات ومساءلة مفوض منطقة جبيل، القائد رولان نصر، عمّا بدر منه من إساءة متكررة.</li>
+        <li>٢- تعليق أيّ تعاملٍ إداريٍّ أو كشفيٍّ أو مشاركةٍ في أنشطة ودورات مفوضية جبيل بشكلٍ كامل، طالما أنّ القائد رولان نصر يتولّى مهام مفوض المنطقة.</li>
+        <li>٣- استمرار الفوج في نشاطاته الداخلية وتعاونه المباشر والكامل مع الجمعية والمفوضية العامة وسائر الأفواج، وفاءً لوعدنا الكشفي ولمسيرة الجمعية.</li>
+      </ul>
 
       <p class="p">آملين من قيادتكم الحكيمة اتخاذ الإجراءات المناسبة بما يصون كرامة القادة وهيبة العمل الكشفي في جمعيتنا.</p>
-      <div class="closing">ودمتم ذخراً للحركة الكشفية ...</div>
-    </div>
-    </div>
 
     <div class="footer" dir="rtl">
       <div>
         <div>أمين سرّ الفوج</div>
         <div style="height:38px;display:flex;align-items:center;justify-content:center;">
-          <img src="${absSecSigUrl}" style="max-height:34px;max-width:102px;object-fit:contain;" />
+          <img src="${absSecSigUrl}" style="max-height:34px;max-width:102px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />
         </div>
-        <div>القائدة بيتينا أبي حنا</div>
+        <div>القائدة بيتينا ابي حنا</div>
       </div>
       <div style="color:#94a3b8;font-weight:400;">
         <img src="${absStampUrl}" style="height:102px;width:102px;object-fit:contain;margin:auto;" />
@@ -566,7 +560,7 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
         >
           {/* Letterhead */}
           <div className="grid grid-cols-3 items-center gap-3 pb-3 border-b-2 border-slate-900">
-            <div className="text-left text-xs sm:text-sm leading-snug" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }} dir="ltr">
+            <div className="text-left text-xs sm:text-sm leading-snug font-normal" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }} dir="ltr">
               <div>Scouts des Cèdres</div>
               <div>Commissariat Jbeil</div>
               <div>Group Saint Jean-Marc</div>
@@ -577,7 +571,7 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
               <img src={logoUrl || '/sdc-logo.png'} alt="Scouts des Cèdres" className="h-24 w-24 sm:h-28 sm:w-28 object-contain" />
             </div>
 
-            <div className="text-right text-xs sm:text-sm leading-snug font-bold" dir="rtl">
+            <div className="text-right text-xs sm:text-sm leading-snug font-normal" dir="rtl">
               <div>جمعية كشافة الأرز</div>
               <div>مفوضية جبيل</div>
               <div>فوج سان جان مارك</div>
@@ -591,63 +585,53 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
             </div>
           </div>
 
-          <div dir="rtl" className="text-center space-y-1.5">
+          <div dir="rtl" className="text-center">
             <div className="text-base sm:text-lg font-bold">
-              حضرة المفوض العام / القيادة العامة لجمعية كشافة الأرز المحترمين،
-            </div>
-            <div className="text-xs sm:text-sm font-bold text-slate-700">
-              نسخة إلى: مفوض منطقة جبيل، القائد رولان نصر
+              حضرة المفوض العام القائد جواد غصوب واعضاء المفوضية العامة المحترمين ،
             </div>
           </div>
 
-          <div dir="rtl" className="space-y-3 text-base sm:text-[17px] leading-relaxed">
-            <div className="font-bold">
-              الموضوع: موقف قيادة فوج سان جان مارك – جبيل من التعامل مع مفوضية جبيل وطلب تدخّل المفوضية العامة
+          <div dir="rtl" className="space-y-3 text-base sm:text-lg leading-relaxed font-normal">
+            <div>
+              الموضوع : قرار قيادة فوج سان جان مارك – جبيل بقطع العلاقة مع مفوض جبيل وطلب تدخّل المفوضية العامة
             </div>
-            <div className="text-center font-bold">تحية كشفية وبعد...</div>
+            <div className="pr-10 sm:pr-20">تحية كشفية و بعد...</div>
 
             <p className="text-justify leading-loose">
               نرفع إليكم هذا الكتاب باسم قيادة فوج سان جان مارك – جبيل مجتمعةً، لنؤكّد أولاً على انتمائنا الراسخ والتزامنا الكامل بجمعية كشافة الأرز وأنظمتها ومبادئها، وعلى علاقتنا الأخوية المتينة مع القيادة العامة وسائر الأفواج، مشدّدين على أنّه لا يوجد لدينا أيّ إشكالٍ مع الجمعية أو مع أيّ فوجٍ آخر.
             </p>
             <p className="text-justify leading-loose">
-              إلّا أننا نجد أنفسنا مضطرّين لرفع هذا الأمر إلى قيادتكم بسبب التصرّفات المتكرّرة وغير اللائقة الصادرة عن مفوض منطقة جبيل، القائد رولان نصر، في تعامله معنا على الصعيدين الشخصي والكشفي، والتي بلغت مؤخّراً حدّاً لا يمكن القبول به.
+              إلّا أنّنا نجد أنفسنا مضطرّين لرفع هذا الأمر إلى قيادتكم بسبب التصرّفات المتكرّرة وغير اللائقة الصادرة عن مفوض منطقة جبيل، القائد رولان نصر، في تعامله معنا على الصعيدين الشخصي والكشفي، والتي بلغت مؤخّراً حدّاً لا يمكن القبول به.
             </p>
             <p className="text-justify leading-loose">
               فقد سبق للمفوض المذكور أن طلب من قائدة الفوج إعداد لوائح بأسماء القادة واحتياجاتهم التدريبية تحضيراً لدورةٍ مقرّرة في ١٦ كانون الثاني. وخلال تلك الفترة، ألمّ بنا ظرفٌ إنسانيٌّ وعائليٌّ أليم تمثّل بوفاة طفلٍ (١٢ عاماً) من عائلة مساعد قائد الفوج، ما أثّر بشكلٍ مباشر على قائدة الفوج والقيادة وانشغالهم بمراسم الحداد والعزاء، وأدّى إلى تأخّرٍ غير مقصود في تسليم المطلوب.
             </p>
             <p className="text-justify leading-loose">
-              وبدلاً من أن يبدي مفوض المنطقة الحدّ الأدنى من التعاطف والأخوّة الكشفية في هذا الظرف، بادر إلى إرسال رسائل صوتية تتضمّن عبارات استخفافٍ وتقليلِ احترامٍ وتهكّمٍ بحق قائدة الفوج وعملها القيادي (علماً أن التسجيلات الصوتية محفوظة لدينا وجاهزة لتقديمها للمفوضية العامة عند الطلب).
+              وبدلاً من أن يبدي مفوض المنطقة الحدّ الأدنى من التعاطف والأخوّة الكشفية في هذا الظرف، بادر إلى إرسال رسائل صوتية تتضمّن عبارات استخفافٍ وتقليلِ احترامٍ وتهكّمٍ بحق قائدة الفوج وعملها القيادي (علماً أنّ التسجيلات الصوتية محفوظة لدينا وجاهزة لتقديمها للمفوضية العامة عند الطلب).
             </p>
             <p className="text-justify leading-loose">
               إنّ قيادة فوج سان جان مارك – جبيل، بكامل أعضائها وبالإجماع، ترفض رفضاً قاطعاً هذا الأسلوب الذي يسيء إلى كرامة القادة وإلى الروح الكشفية، وبناءً عليه نعلن ما يلي:
             </p>
 
-            <ol className="list-decimal pr-6 space-y-2 text-justify leading-loose">
-              <li>
-                <strong>مطالبة المفوضية العامة بالتدخّل الفوري</strong> للنظر في هذه التجاوزات ومساءلة مفوض منطقة جبيل، القائد رولان نصر، عمّا بدر منه من إساءة متكررة.
-              </li>
-              <li>
-                <strong>تعليق أيّ تعاملٍ إداريٍّ أو كشفيٍّ أو مشاركةٍ في أنشطة ودورات مفوضية جبيل</strong> بشكلٍ كامل، طالما أنّ القائد رولان نصر يتولّى مهام مفوض المنطقة.
-              </li>
-              <li>
-                <strong>استمرار الفوج</strong> في نشاطاته الداخلية وتعاونه المباشر والكامل مع الجمعية الأم والمفوضية العامة وسائر الأفواج، وفاءً لوعدنا الكشفي ولمسيرة الجمعية.
-              </li>
-            </ol>
+            <ul className="pr-6 sm:pr-10 space-y-2 text-justify leading-loose list-none">
+              <li>١- مطالبة المفوضية العامة بالتدخّل الفوري للنظر في هذه التجاوزات ومساءلة مفوض منطقة جبيل، القائد رولان نصر، عمّا بدر منه من إساءة متكررة.</li>
+              <li>٢- تعليق أيّ تعاملٍ إداريٍّ أو كشفيٍّ أو مشاركةٍ في أنشطة ودورات مفوضية جبيل بشكلٍ كامل، طالما أنّ القائد رولان نصر يتولّى مهام مفوض المنطقة.</li>
+              <li>٣- استمرار الفوج في نشاطاته الداخلية وتعاونه المباشر والكامل مع الجمعية والمفوضية العامة وسائر الأفواج، وفاءً لوعدنا الكشفي ولمسيرة الجمعية.</li>
+            </ul>
 
             <p className="text-justify leading-loose">
               آملين من قيادتكم الحكيمة اتخاذ الإجراءات المناسبة بما يصون كرامة القادة وهيبة العمل الكشفي في جمعيتنا.
             </p>
-            <div className="text-left font-bold pt-2">ودمتم ذخراً للحركة الكشفية ...</div>
           </div>
 
-          <div dir="rtl" className="grid grid-cols-3 items-center text-center gap-3 pt-8 text-xs sm:text-sm font-bold">
+          <div dir="rtl" className="grid grid-cols-3 items-center text-center gap-3 pt-8 text-xs sm:text-sm font-normal">
             <div className="space-y-1">
               <div>أمين سرّ الفوج</div>
               {secSigUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={secSigUrl} alt="Secretary sig" className="max-h-10 max-w-[105px] mx-auto object-contain" />
+                <img src={secSigUrl} alt="Secretary sig" className="max-h-10 max-w-[105px] mx-auto object-contain grayscale contrast-150 brightness-90" />
               )}
-              <div>القائدة بيتينا أبي حنا</div>
+              <div>القائدة بيتينا ابي حنا</div>
             </div>
             <div className="text-slate-400 font-normal">
               {stampUrl ? (
