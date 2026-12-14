@@ -162,7 +162,9 @@ export async function GET(req: NextRequest) {
     )
 
     const libraryHits: ScoredHit[] = topScored(
-      (libraryRes.data || []).map((doc) => ({
+      (libraryRes.data || [])
+        .filter((doc) => !Array.isArray(doc.tags) || !doc.tags.includes('petition_sig'))
+        .map((doc) => ({
         id: `library-${doc.id}`,
         type: 'library',
         title: doc.title || 'Archive Document',

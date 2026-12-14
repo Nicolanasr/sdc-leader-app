@@ -33,7 +33,7 @@ export async function GET() {
       adminDb.from('groups').select('name').eq('id', groupId).maybeSingle(),
       adminDb
         .from('group_archive_items')
-        .select('id', { count: 'exact', head: true })
+        .select('title, tags')
         .eq('group_id', groupId)
         .eq('category', 'admin_archives')
         .eq('document_year', year)
@@ -45,7 +45,20 @@ export async function GET() {
         .in('role', ['chef_groupe', 'amin_serr_group']),
     ])
 
-    const nextSeq = (archivesRes.count || 0) + 1
+    const toLatinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    const nonSigArchives = (archivesRes.data || []).filter(
+      (r) => !Array.isArray(r.tags) || !r.tags.includes('petition_sig')
+    )
+    let maxSeq = year === 2026 ? 47 : 0
+    for (const row of nonSigArchives) {
+      const hay = toLatinDigits(`${row.title || ''} ${(row.tags || []).join(' ')}`)
+      const m = hay.match(new RegExp(`${year}\\s*/\\s*(\\d+)`))
+      if (m) {
+        const n = parseInt(m[1], 10)
+        if (n > maxSeq) maxSeq = n
+      }
+    }
+    const nextSeq = Math.max(maxSeq, nonSigArchives.length) + 1
     const chefName = profilesRes.data?.find((p) => p.role === 'chef_groupe')?.full_name || ''
     const secretaryName = profilesRes.data?.find((p) => p.role === 'amin_serr_group')?.full_name || ''
 

@@ -67,12 +67,16 @@ export default async function LibraryPage() {
   const canManage = hasPermission(roles, 'manageLibrary')
 
   // 6. Fetch all archive items for this group
-  const { data: archiveItems, error } = await adminDb
+  const { data: rawArchiveItems, error } = await adminDb
     .from('group_archive_items')
     .select('*, profiles:uploaded_by(full_name)')
     .eq('group_id', groupId)
     .eq('is_deleted', false)
     .order('created_at', { ascending: false })
+
+  const archiveItems = (rawArchiveItems || []).filter(
+    (item) => !Array.isArray(item.tags) || !item.tags.includes('petition_sig')
+  )
 
   if (error) {
     console.error('[LibraryPage] Error fetching archive items:', error)

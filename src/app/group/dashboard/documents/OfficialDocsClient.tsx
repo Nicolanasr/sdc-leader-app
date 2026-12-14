@@ -170,10 +170,10 @@ export default function OfficialDocsClient() {
   const [chefName, setChefName] = useState('القائدة غنوى العنيسي')
   const [showStamp, setShowStamp] = useState(true)
 
-  const [logoDataUrl, setLogoDataUrl] = useState<string>('')
-  const [stampDataUrl, setStampDataUrl] = useState<string>('')
-  const [secSigDataUrl, setSecSigDataUrl] = useState<string>('')
-  const [chefSigDataUrl, setChefSigDataUrl] = useState<string>('')
+  const [logoDataUrl, setLogoDataUrl] = useState<string>('/sdc-logo.png')
+  const [stampDataUrl, setStampDataUrl] = useState<string>('/foj-khatem.png')
+  const [secSigDataUrl, setSecSigDataUrl] = useState<string>('/sig-petina.png')
+  const [chefSigDataUrl, setChefSigDataUrl] = useState<string>('/sig-ghinwa.png')
 
   const [mobileTab, setMobileTab] = useState<'edit' | 'preview'>('edit')
   const [saving, setSaving] = useState(false)
@@ -342,21 +342,21 @@ export default function OfficialDocsClient() {
   }
 
   const handlePrintPdf = () => {
-    const logoHtml = logoDataUrl
-      ? `<img src="${logoDataUrl}" alt="Logo" style="height:78px;width:78px;object-fit:contain;" />`
-      : `<div style="height:78px;width:78px;border-radius:9999px;border:2px solid #d97706;background:#fffbeb;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:9px;font-weight:700;color:#064e3b;"><span>جمعية كشافة الأرز</span><span style="font-size:18px;line-height:1;">🌲</span><span style="font-size:7px;">SCOUTS DES CEDRES</span></div>`
+    const origin = window.location.origin
+    const resolveAsset = (u: string) => (u.startsWith('/') ? `${origin}${u}` : u)
+    const logoHtml = `<img src="${resolveAsset(logoDataUrl || '/sdc-logo.png')}" alt="Logo" style="height:108px;width:108px;object-fit:contain;" />`
 
     const stampHtml =
       showStamp && stampDataUrl
-        ? `<img src="${stampDataUrl}" alt="Stamp" style="height:92px;width:92px;object-fit:contain;opacity:0.9;" />`
+        ? `<img src="${resolveAsset(stampDataUrl)}" alt="Stamp" style="height:108px;width:108px;object-fit:contain;opacity:0.92;" />`
         : ''
 
     const secSigHtml = secSigDataUrl
-      ? `<img src="${secSigDataUrl}" alt="Secretary signature" style="max-height:54px;object-fit:contain;" />`
+      ? `<img src="${resolveAsset(secSigDataUrl)}" alt="Secretary signature" style="max-height:36px;max-width:105px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />`
       : ''
 
     const chefSigHtml = chefSigDataUrl
-      ? `<img src="${chefSigDataUrl}" alt="Chef signature" style="max-height:54px;object-fit:contain;" />`
+      ? `<img src="${resolveAsset(chefSigDataUrl)}" alt="Chef signature" style="max-height:36px;max-width:105px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />`
       : ''
 
     const html = `<!doctype html>
@@ -365,6 +365,7 @@ export default function OfficialDocsClient() {
   <meta charset="utf-8" />
   <title>${escapeHtml(subject || 'تعميم رسمي')}</title>
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;700&family=Tinos:wght@400;700&display=swap');
     @page { size: A4 portrait; margin: 14mm 18mm; }
     * { box-sizing: border-box; }
     html, body {
@@ -372,7 +373,7 @@ export default function OfficialDocsClient() {
       padding: 0;
       background: #ffffff !important;
       color: #0f172a !important;
-      font-family: 'Times New Roman', Times, serif;
+      font-family: 'Times New Roman', 'Tinos', 'Noto Naskh Arabic', Times, serif;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -553,6 +554,9 @@ export default function OfficialDocsClient() {
 
   return (
     <div className="space-y-4">
+      <style jsx global>{`
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;700&family=Tinos:wght@400;700&display=swap');
+      `}</style>
       {/* Header Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -568,6 +572,12 @@ export default function OfficialDocsClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/sign/2026-47"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold"
+          >
+            كتاب التواقيع العام (ص ٢٠٢٦/٤٧)
+          </Link>
           <button
             type="button"
             onClick={handlePrintPdf}
@@ -879,7 +889,7 @@ export default function OfficialDocsClient() {
         {/* Live A4 Preview Column */}
         <div className={`xl:col-span-7 ${mobileTab === 'edit' ? 'hidden xl:block' : ''}`}>
           <div
-            style={{ fontFamily: "'Times New Roman', Times, serif" }}
+            style={{ fontFamily: "'Times New Roman', 'Tinos', 'Noto Naskh Arabic', Times, serif" }}
             className="bg-white border border-slate-300 shadow-sm rounded-2xl mx-auto w-full max-w-[794px] min-h-[700px] sm:min-h-[1040px] p-4 sm:p-10 flex flex-col justify-between text-slate-900"
           >
             <div>
@@ -892,16 +902,8 @@ export default function OfficialDocsClient() {
                 </div>
 
                 <div className="flex justify-center">
-                  {logoDataUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={logoDataUrl} alt="Scouts des Cèdres" className="h-20 w-20 object-contain" />
-                  ) : (
-                    <div className="h-20 w-20 rounded-full border-2 border-amber-500 bg-amber-50 flex flex-col items-center justify-center text-center p-1">
-                      <span className="text-[9px] font-bold text-emerald-900 leading-tight">جمعية كشافة الأرز</span>
-                      <span className="text-xl leading-none">🌲</span>
-                      <span className="text-[7px] font-bold text-emerald-900">SCOUTS DES CEDRES</span>
-                    </div>
-                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={logoDataUrl || '/sdc-logo.png'} alt="Scouts des Cèdres" className="h-24 w-24 sm:h-28 sm:w-28 object-contain" />
                 </div>
 
                 <div className="text-right text-xs sm:text-sm leading-snug font-normal" dir="rtl">
@@ -944,10 +946,10 @@ export default function OfficialDocsClient() {
             <div dir="rtl" className="grid grid-cols-3 items-end gap-4 pt-12 text-center text-xs sm:text-sm font-normal">
               <div className="space-y-2">
                 <div>{secTitle}</div>
-                <div className="h-14 flex items-center justify-center">
+                <div className="h-12 flex items-center justify-center">
                   {secSigDataUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={secSigDataUrl} alt="Secretary signature" className="max-h-14 object-contain" />
+                    <img src={secSigDataUrl} alt="Secretary signature" className="max-h-10 max-w-[105px] object-contain grayscale contrast-150 brightness-90" />
                   )}
                 </div>
                 <div>{secName}</div>
@@ -957,9 +959,9 @@ export default function OfficialDocsClient() {
                 {showStamp &&
                   (stampDataUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={stampDataUrl} alt="Group stamp" className="h-24 w-24 object-contain opacity-90" />
+                    <img src={stampDataUrl} alt="Group stamp" className="h-28 w-28 object-contain opacity-92" />
                   ) : (
-                    <div className="h-24 w-24 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400 p-2">
+                    <div className="h-28 w-28 rounded-full border-2 border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400 p-2">
                       ختم الفوج
                     </div>
                   ))}
@@ -967,10 +969,10 @@ export default function OfficialDocsClient() {
 
               <div className="space-y-2">
                 <div>{chefTitle}</div>
-                <div className="h-14 flex items-center justify-center">
+                <div className="h-12 flex items-center justify-center">
                   {chefSigDataUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={chefSigDataUrl} alt="Chef signature" className="max-h-14 object-contain" />
+                    <img src={chefSigDataUrl} alt="Chef signature" className="max-h-10 max-w-[105px] object-contain grayscale contrast-150 brightness-90" />
                   )}
                 </div>
                 <div>{chefName}</div>
