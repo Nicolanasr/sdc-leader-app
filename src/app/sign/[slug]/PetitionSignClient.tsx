@@ -302,7 +302,7 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const totalRows = Math.max(15, signatures.length)
+  const totalRows = Math.max(16, signatures.length)
 
   const handleExportPdf = () => {
     const origin = window.location.origin
