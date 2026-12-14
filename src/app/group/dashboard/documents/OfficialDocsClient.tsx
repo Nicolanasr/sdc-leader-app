@@ -352,11 +352,11 @@ export default function OfficialDocsClient() {
         : ''
 
     const secSigHtml = secSigDataUrl
-      ? `<img src="${resolveAsset(secSigDataUrl)}" alt="Secretary signature" style="max-height:36px;max-width:105px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />`
+      ? `<img src="${resolveAsset(secSigDataUrl)}" alt="Secretary signature" style="max-height:36px;max-width:105px;object-fit:contain;mix-blend-mode:multiply;filter:grayscale(100%) contrast(220%) brightness(115%);" />`
       : ''
 
     const chefSigHtml = chefSigDataUrl
-      ? `<img src="${resolveAsset(chefSigDataUrl)}" alt="Chef signature" style="max-height:36px;max-width:105px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />`
+      ? `<img src="${resolveAsset(chefSigDataUrl)}" alt="Chef signature" style="max-height:36px;max-width:105px;object-fit:contain;mix-blend-mode:multiply;filter:grayscale(100%) contrast(220%) brightness(115%);" />`
       : ''
 
     const html = `<!doctype html>

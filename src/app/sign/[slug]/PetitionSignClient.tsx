@@ -334,8 +334,8 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
           <td style="width:42px;text-align:center;">${idx + 1}</td>
           <td style="width:32%;padding:6px 10px;">${sig ? escapeHtml(sig.fullName) : ''}</td>
           <td style="width:28%;padding:6px 10px;">${sig ? escapeHtml(sig.roleTitle) : ''}</td>
-          <td style="text-align:center;height:46px;padding:3px;">
-            ${sig?.signatureUrl ? `<img src="${sig.signatureUrl}" style="height:36px;width:110px;object-fit:contain;margin:auto;display:block;filter:grayscale(100%) contrast(180%) brightness(85%);" />` : ''}
+          <td style="text-align:center;height:46px;padding:3px;background:#ffffff;">
+            ${sig?.signatureUrl ? `<img src="${sig.signatureUrl}" style="height:36px;width:110px;object-fit:contain;margin:auto;display:block;mix-blend-mode:multiply;filter:grayscale(100%) contrast(220%) brightness(115%);" />` : ''}
           </td>
         </tr>`
     }).join('')
@@ -446,7 +446,7 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
       <div>
         <div>أمين سرّ الفوج</div>
         <div style="height:44px;display:flex;align-items:center;justify-content:center;">
-          <img src="${absSecSigUrl}" style="max-height:40px;max-width:115px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />
+          <img src="${absSecSigUrl}" style="max-height:40px;max-width:115px;object-fit:contain;mix-blend-mode:multiply;filter:grayscale(100%) contrast(220%) brightness(115%);" />
         </div>
         <div>القائدة بيتينا ابي حنا</div>
       </div>
@@ -456,7 +456,7 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
       <div>
         <div>قائد الفوج</div>
         <div style="height:44px;display:flex;align-items:center;justify-content:center;">
-          <img src="${absChefSigUrl}" style="max-height:40px;max-width:115px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />
+          <img src="${absChefSigUrl}" style="max-height:40px;max-width:115px;object-fit:contain;mix-blend-mode:multiply;filter:grayscale(100%) contrast(220%) brightness(115%);" />
         </div>
         <div>القائدة غنوى العنيسي</div>
       </div>
@@ -817,13 +817,13 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
                         <td className="border border-slate-900 py-2 px-2 text-center font-bold">{idx + 1}</td>
                         <td className="border border-slate-900 py-2 px-3">{sig?.fullName || ''}</td>
                         <td className="border border-slate-900 py-2 px-3">{sig?.roleTitle || ''}</td>
-                        <td className="border border-slate-900 py-1 px-2 text-center h-12">
+                        <td className="border border-slate-900 py-1 px-2 text-center h-12 bg-white">
                           {sig?.signatureUrl && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={sig.signatureUrl}
                               alt={sig.fullName}
-                              className="h-10 w-28 object-contain mx-auto grayscale contrast-150 brightness-90"
+                              className="h-10 w-28 object-contain mx-auto mix-blend-multiply grayscale contrast-200 brightness-110"
                             />
                           )}
                         </td>
