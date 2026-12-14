@@ -369,23 +369,23 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
       padding-bottom: 8px;
       border-bottom: 1.5px solid #0f172a;
     }
-    .header-left { text-align: left; font-size: 13.5px; line-height: 1.45; font-weight: 400; font-family: Arial, Helvetica, sans-serif; }
-    .header-right { text-align: right; font-size: 14px; line-height: 1.5; font-weight: 400; }
-    .meta { display: flex; justify-content: flex-end; padding-top: 8px; font-size: 13.5px; line-height: 1.55; font-weight: 400; }
-    .salutation { text-align: center; font-size: 18px; font-weight: 700; margin: 14px 0 18px; }
-    .subject { font-size: 15.5px; font-weight: 400; margin-bottom: 8px; line-height: 1.65; }
-    .greeting { font-size: 15.5px; font-weight: 400; padding-right: 70px; margin-bottom: 12px; }
-    .p { font-size: 15.5px; font-weight: 400; line-height: 1.9; margin: 0 0 14px; text-align: justify; }
-    .ol { font-size: 15.5px; font-weight: 400; line-height: 1.85; margin: 0 0 14px; padding-right: 34px; list-style: none; }
-    .ol li { margin-bottom: 10px; text-align: justify; }
+    .header-left { text-align: left; font-size: 15.5px; line-height: 1.45; font-weight: 400; font-family: Arial, Helvetica, sans-serif; }
+    .header-right { text-align: right; font-size: 16.5px; line-height: 1.5; font-weight: 400; }
+    .meta { display: flex; justify-content: flex-end; padding-top: 10px; font-size: 15.5px; line-height: 1.6; font-weight: 400; }
+    .salutation { text-align: center; font-size: 21px; font-weight: 700; margin: 18px 0 24px; }
+    .subject { font-size: 18.5px; font-weight: 400; margin-bottom: 12px; line-height: 1.7; }
+    .greeting { font-size: 18.5px; font-weight: 400; padding-right: 76px; margin-bottom: 18px; }
+    .p { font-size: 19px; font-weight: 400; line-height: 2.05; margin: 0 0 18px; text-align: justify; }
+    .ol { font-size: 19px; font-weight: 400; line-height: 2.0; margin: 0 0 18px; padding-right: 36px; list-style: none; }
+    .ol li { margin-bottom: 14px; text-align: justify; }
     .footer {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
       align-items: center;
       text-align: center;
       gap: 14px;
-      padding-top: 38px;
-      font-size: 14.5px;
+      padding-top: 56px;
+      font-size: 18px;
       font-weight: 400;
       break-inside: avoid;
       page-break-inside: avoid;
@@ -427,8 +427,9 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
       </p>
     </div>
     </div>
+  </div>
 
-    <div class="page-break" dir="rtl" style="padding-top:6mm;">
+  <div class="page-break" dir="rtl" style="padding-top:6mm;">
       <p class="p">
         إنّ قيادة فوج سان جان مارك – جبيل، بكامل أعضائها وبالإجماع، ترفض رفضاً قاطعاً هذا الأسلوب الذي يسيء إلى كرامة القادة وإلى الروح الكشفية، وبناءً عليه نعلن ما يلي:
       </p>
@@ -444,18 +445,18 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
     <div class="footer" dir="rtl">
       <div>
         <div>أمين سرّ الفوج</div>
-        <div style="height:38px;display:flex;align-items:center;justify-content:center;">
-          <img src="${absSecSigUrl}" style="max-height:34px;max-width:102px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />
+        <div style="height:44px;display:flex;align-items:center;justify-content:center;">
+          <img src="${absSecSigUrl}" style="max-height:40px;max-width:115px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />
         </div>
         <div>القائدة بيتينا ابي حنا</div>
       </div>
       <div style="color:#94a3b8;font-weight:400;">
-        <img src="${absStampUrl}" style="height:102px;width:102px;object-fit:contain;margin:auto;" />
+        <img src="${absStampUrl}" style="height:112px;width:112px;object-fit:contain;margin:auto;" />
       </div>
       <div>
         <div>قائد الفوج</div>
-        <div style="height:38px;display:flex;align-items:center;justify-content:center;">
-          <img src="${absChefSigUrl}" style="max-height:34px;max-width:102px;object-fit:contain;" />
+        <div style="height:44px;display:flex;align-items:center;justify-content:center;">
+          <img src="${absChefSigUrl}" style="max-height:40px;max-width:115px;object-fit:contain;filter:grayscale(100%) contrast(180%) brightness(85%);" />
         </div>
         <div>القائدة غنوى العنيسي</div>
       </div>
@@ -663,11 +664,10 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
 
           {statusMsg && (
             <div
-              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-bold ${
-                statusMsg.type === 'ok'
+              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-bold ${statusMsg.type === 'ok'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : 'bg-rose-50 border-rose-200 text-rose-900'
-              }`}
+                }`}
             >
               {statusMsg.type === 'ok' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
               <span>{statusMsg.text}</span>
@@ -706,18 +706,16 @@ export default function PetitionSignClient({ slug }: { slug: string }) {
                   <button
                     type="button"
                     onClick={() => setSigMode('draw')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                      sigMode === 'draw' ? 'bg-teal-900 text-white border-teal-900' : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${sigMode === 'draw' ? 'bg-teal-900 text-white border-teal-900' : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
                   >
                     رسم باليد
                   </button>
                   <button
                     type="button"
                     onClick={() => setSigMode('upload')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
-                      sigMode === 'upload' ? 'bg-teal-900 text-white border-teal-900' : 'bg-slate-50 text-slate-700 border-slate-200'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${sigMode === 'upload' ? 'bg-teal-900 text-white border-teal-900' : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
                   >
                     رفع صورة التوقيع
                   </button>
