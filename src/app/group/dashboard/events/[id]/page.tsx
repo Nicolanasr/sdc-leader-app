@@ -70,7 +70,7 @@ export default async function EventDetailsPage({ params }: PageProps) {
         event_staff (*, profiles(full_name)),
         event_participants (*, members(id, first_name, last_name, troop_id, current_rank)),
         event_expenses (*),
-        event_documents (*)
+        group_archive_items (*)
       `)
       .eq('id', eventId)
       .eq('group_id', groupId)
@@ -196,7 +196,10 @@ export default async function EventDetailsPage({ params }: PageProps) {
 
   return (
     <EventWorkspace
-      event={eventData}
+      event={{
+        ...eventData,
+        event_documents: (eventData.group_archive_items || []).filter((d: any) => !d.is_deleted),
+      }}
       troops={troopsData}
       leaders={leaders}
       allMembers={membersData}

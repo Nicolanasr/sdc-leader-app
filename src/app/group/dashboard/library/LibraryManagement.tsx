@@ -76,6 +76,7 @@ export interface ArchiveItem {
   tags: string[]
   document_year?: number | null
   folder_name?: string | null
+  event_id?: string | null
   searchable_text?: string | null
   file_size_bytes?: number | null
   mime_type?: string | null
@@ -101,6 +102,7 @@ interface Props {
   troops: Troop[]
   initialItems: ArchiveItem[]
   initialEventMedia?: EventMediaItem[]
+  eventsList?: { id: string; title: string; start_time?: string }[]
 }
 
 const CATEGORIES = [
@@ -179,6 +181,7 @@ export default function LibraryManagement({
   troops = [],
   initialItems,
   initialEventMedia = [],
+  eventsList = [],
 }: Props) {
   const [archiveView, setArchiveView] = useState<'browse' | 'library' | 'events'>('browse')
   const [itemsList, setItemsList] = useState<ArchiveItem[]>(initialItems)
@@ -268,6 +271,7 @@ export default function LibraryManagement({
   const [formTags, setFormTags] = useState('')
   const [formYear, setFormYear] = useState(new Date().getFullYear().toString())
   const [formFolder, setFormFolder] = useState('')
+  const [formLinkedEventId, setFormLinkedEventId] = useState('')
   const [formSearchableText, setFormSearchableText] = useState('')
   const [isCreatingFolder, setIsCreatingFolder] = useState(false)
   const [tagSearchInput, setTagSearchInput] = useState('')
@@ -871,7 +875,9 @@ export default function LibraryManagement({
     setFormYoutubeUrl(item.youtube_url || '')
     setFormLyrics(item.lyrics_text || '')
     setFormChords(item.chords_text || '')
-    setFormTags((item.tags || []).join(', '))
+    const linkedEv = item.event_id || (item.tags || []).find((t) => t.startsWith('event:'))?.slice(6) || ''
+    setFormLinkedEventId(linkedEv)
+    setFormTags((item.tags || []).filter((t) => !t.startsWith('event:')).join(', '))
     setFormYear(item.document_year ? String(item.document_year) : (item.created_at || '').slice(0, 4))
     setFormFolder(item.folder_name || '')
     setFormSearchableText(item.searchable_text || '')
@@ -899,6 +905,7 @@ export default function LibraryManagement({
       fd.append('authorComposer', formAuthor)
       fd.append('groupName', groupName)
       fd.append('tags', formTags)
+      fd.append('linkedEventId', formLinkedEventId)
       if (formYear.trim()) fd.append('documentYear', formYear.trim())
       fd.append('folderName', formFolder.trim())
       if (formSearchableText.trim()) fd.append('searchableText', formSearchableText.trim())
@@ -2592,6 +2599,31 @@ export default function LibraryManagement({
                     </select>
                   </div>
                 </div>
+
+                {/* Link to Event / Camp (Optional) */}
+                {eventsList.length > 0 && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Link to Event / Camp (Optional)
+                    </label>
+                    <select
+                      value={formLinkedEventId}
+                      onChange={(e) => setFormLinkedEventId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-bold text-slate-700 focus:outline-none focus:border-teal-700"
+                    >
+                      <option value="">— Archive Only (Not linked to an Event) —</option>
+                      {eventsList.map((ev) => (
+                        <option key={ev.id} value={ev.id}>
+                          {ev.title}
+                          {ev.start_time ? ` (${ev.start_time.slice(0, 10)})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      Selecting an event also adds this file to that Event&apos;s Documents tab &amp; Event Media.
+                    </p>
+                  </div>
+                )}
 
                 {/* Replace File (Optional) */}
                 <div>

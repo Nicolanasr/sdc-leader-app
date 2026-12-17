@@ -445,14 +445,18 @@ export default function EventsManagement({
           event_staff (*, profiles(full_name)),
           event_participants (*, members(first_name, last_name, troop_id, current_rank)),
           event_expenses (*),
-          event_documents (*)
+          group_archive_items (*)
         `)
                 .eq('id', editingEventId)
                 .maybeSingle()
 
             if (fetchErr || !updatedRow) throw fetchErr || new Error('Failed to retrieve updated event.')
 
-            setEvents((prev: EventItem[]) => prev.map((ev: EventItem) => (ev.id === editingEventId ? updatedRow : ev)))
+            const normalizedRow = {
+                ...updatedRow,
+                event_documents: (updatedRow.group_archive_items || []).filter((d: any) => !d.is_deleted),
+            }
+            setEvents((prev: EventItem[]) => prev.map((ev: EventItem) => (ev.id === editingEventId ? normalizedRow : ev)))
             setIsEditModalOpen(false)
             showStatus('Event updated successfully!', 'success')
         } catch (err: any) {
@@ -627,11 +631,15 @@ export default function EventsManagement({
         if (!activeEvent || !docTitle || !docUrl) return
 
         const { data: docData, error } = await supabase
-            .from('event_documents')
+            .from('group_archive_items')
             .insert({
+                group_id: groupId,
                 event_id: activeEvent.id,
                 title: docTitle,
                 file_url: docUrl,
+                category: 'admin_archives',
+                branch_scope: 'all',
+                media_type: 'link',
                 uploaded_by: userProfileId,
             })
             .select()

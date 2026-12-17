@@ -1203,13 +1203,16 @@ export default function EventWorkspace({
 
             const { data: updated, error: fetchError } = await supabase
                 .from('events')
-                .select('*, event_staff(*, profiles(full_name)), event_participants(*, members(first_name, last_name, troop_id, current_rank)), event_expenses(*), event_documents(*)')
+                .select('*, event_staff(*, profiles(full_name)), event_participants(*, members(id, first_name, last_name, troop_id, current_rank)), event_expenses(*), group_archive_items(*)')
                 .eq('id', eventItem.id)
                 .maybeSingle()
 
             if (fetchError || !updated) throw fetchError || new Error('Failed to retrieve updated event.')
 
-            setEventItem(updated)
+            setEventItem({
+                ...updated,
+                event_documents: (updated.group_archive_items || []).filter((d: any) => !d.is_deleted),
+            })
             setIsEditEventModalOpen(false)
             showStatus('Event details updated successfully!', 'success')
         } catch (err: any) {
@@ -2280,7 +2283,7 @@ export default function EventWorkspace({
 
     const handleUpdateDocumentTitle = async (docId: string) => {
         if (!editingDocTitle.trim()) return
-        const { error } = await supabase.from('event_documents').update({ title: editingDocTitle.trim() }).eq('id', docId)
+        const { error } = await supabase.from('group_archive_items').update({ title: editingDocTitle.trim() }).eq('id', docId)
         if (!error) {
             const newDocs = (eventItem.event_documents || []).map((x) =>
                 x.id === docId ? { ...x, title: editingDocTitle.trim() } : x
@@ -2351,11 +2354,16 @@ export default function EventWorkspace({
         }
 
         const { data: docData, error } = await supabase
-            .from('event_documents')
+            .from('group_archive_items')
             .insert({
+                group_id: groupId,
                 event_id: eventItem.id,
                 title: titleToUse,
                 file_url: finalFileUrl,
+                category: 'admin_archives',
+                branch_scope: 'all',
+                media_type: docUploadMode === 'link' ? 'link' : 'doc',
+                document_year: new Date(eventItem.start_time).getFullYear() || new Date().getFullYear(),
                 uploaded_by: userProfileId,
             })
             .select()
@@ -2374,7 +2382,7 @@ export default function EventWorkspace({
     }
 
     const handleDeleteDocument = async (docId: string) => {
-        const { error } = await supabase.from('event_documents').delete().eq('id', docId)
+        const { error } = await supabase.from('group_archive_items').update({ is_deleted: true }).eq('id', docId)
         if (!error) {
             const newDocs = (eventItem.event_documents || []).filter((x) => x.id !== docId)
             setEventItem((prev) => ({ ...prev, event_documents: newDocs }))

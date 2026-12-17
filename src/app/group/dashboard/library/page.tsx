@@ -82,62 +82,43 @@ export default async function LibraryPage() {
     console.error('[LibraryPage] Error fetching archive items:', error)
   }
 
-  // 7. Fetch all event media & documents for this group (via events -> event_documents)
+  // 7. Fetch all events for this group (Event Media & linking come directly from group_archive_items.event_id)
   const { data: eventsWithDocs, error: eventDocsErr } = await adminDb
     .from('events')
-    .select(`
-      id,
-      title,
-      event_type,
-      start_time,
-      group_id,
-      troop_id,
-      event_documents (*)
-    `)
+    .select('id, title, event_type, start_time, group_id, troop_id')
     .eq('group_id', groupId)
     .eq('is_deleted', false)
     .order('start_time', { ascending: false })
 
   if (eventDocsErr) {
-    console.error('[LibraryPage] Error fetching event documents:', eventDocsErr)
+    console.error('[LibraryPage] Error fetching events:', eventDocsErr)
   }
 
-  const uploaderIds = Array.from(
-    new Set(
-      (eventsWithDocs || []).flatMap((ev: any) =>
-        (ev.event_documents || []).map((d: any) => d.uploaded_by).filter(Boolean)
-      )
-    )
-  )
-
-  let uploaderMap: Record<string, string> = {}
-  if (uploaderIds.length > 0) {
-    const { data: profs } = await adminDb
-      .from('profiles')
-      .select('id, full_name')
-      .in('id', uploaderIds)
-    for (const p of profs || []) {
-      uploaderMap[p.id] = p.full_name || 'Leader'
-    }
+  const eventMap = new Map<string, any>()
+  for (const ev of eventsWithDocs || []) {
+    eventMap.set(ev.id, ev)
   }
 
-  const eventMediaList = (eventsWithDocs || []).flatMap((ev: any) =>
-    (ev.event_documents || []).map((doc: any) => ({
-      id: doc.id,
-      title: doc.title,
-      file_url: doc.file_url,
-      created_at: doc.created_at,
-      uploaded_by: doc.uploaded_by,
-      profiles: doc.uploaded_by ? { full_name: uploaderMap[doc.uploaded_by] || 'Leader' } : null,
-      events: {
-        id: ev.id,
-        title: ev.title,
-        event_type: ev.event_type,
-        start_date: ev.start_time,
-        target_troop_ids: ev.troop_id ? [ev.troop_id] : [],
-      },
-    }))
-  )
+  const eventMediaList = archiveItems
+    .filter((doc: any) => Boolean(doc.event_id) && eventMap.has(doc.event_id))
+    .map((doc: any) => {
+      const ev = eventMap.get(doc.event_id)
+      return {
+        id: doc.id,
+        title: doc.title,
+        file_url: doc.file_url,
+        created_at: doc.created_at,
+        uploaded_by: doc.uploaded_by,
+        profiles: doc.profiles || null,
+        events: {
+          id: ev.id,
+          title: ev.title,
+          event_type: ev.event_type,
+          start_date: ev.start_time,
+          target_troop_ids: ev.troop_id ? [ev.troop_id] : [],
+        },
+      }
+    })
 
   return (
     <LibraryManagement
@@ -151,6 +132,11 @@ export default async function LibraryPage() {
       troops={troopsList}
       initialItems={archiveItems || []}
       initialEventMedia={eventMediaList}
+      eventsList={(eventsWithDocs || []).map((ev: any) => ({
+        id: ev.id,
+        title: ev.title,
+        start_time: ev.start_time,
+      }))}
     />
   )
 }

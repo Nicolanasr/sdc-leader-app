@@ -76,7 +76,10 @@ export async function POST(req: NextRequest) {
     const chordsText = (formData.get('chordsText') as string)?.trim() || null
     const youtubeUrl = (formData.get('youtubeUrl') as string)?.trim() || null
     const rawTags = (formData.get('tags') as string)?.trim() || ''
-    const tags = rawTags ? rawTags.split(',').map((t) => t.trim()).filter(Boolean) : []
+    const tags = rawTags
+      ? rawTags.split(',').map((t) => t.trim()).filter((t) => t && !t.startsWith('event:'))
+      : []
+    const linkedEventId = (formData.get('linkedEventId') as string)?.trim() || null
     const rawYear = (formData.get('documentYear') as string)?.trim() || ''
     const parsedYear = /^\d{4}$/.test(rawYear) ? parseInt(rawYear, 10) : null
     const folderName = (formData.get('folderName') as string)?.trim() || null
@@ -210,6 +213,7 @@ export async function POST(req: NextRequest) {
         tags,
         document_year: parsedYear,
         folder_name: folderName,
+        event_id: linkedEventId,
         ...(searchableText !== null ? { searchable_text: searchableText } : {}),
         file_size_bytes: fileSizeBytes,
         mime_type: mimeType,

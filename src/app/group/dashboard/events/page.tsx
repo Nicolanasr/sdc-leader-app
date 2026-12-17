@@ -95,13 +95,16 @@ export default async function EventsPage() {
       event_staff (*, profiles(full_name)),
       event_participants (*, members(first_name, last_name, troop_id, current_rank)),
       event_expenses (*),
-      event_documents (*)
+      group_archive_items (*)
     `)
     .eq('group_id', groupId)
     .eq('is_deleted', false)
     .order('start_time', { ascending: false })
 
-  let finalEvents = eventsData || []
+  let finalEvents = (eventsData || []).map((ev: any) => ({
+    ...ev,
+    event_documents: (ev.group_archive_items || []).filter((d: any) => !d.is_deleted),
+  }))
   if (role === 'scout_member') {
     const memberId = user.app_metadata?.member_id
     finalEvents = finalEvents.filter((ev: any) => {
