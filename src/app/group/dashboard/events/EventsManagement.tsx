@@ -7,10 +7,11 @@ import EventCalendar from './EventCalendar'
 import {
     Menu, X, Plus, Calendar, MapPin, DollarSign, Users, FileText,
     CheckCircle2, XCircle, Clock, ShieldCheck, Trash2, Edit, ExternalLink, AlertTriangle, Layers,
-    Smartphone, Copy, Check, Grid, Loader2, Tent, Search
+    Smartphone, Copy, Check, Grid, Loader2, Tent, Search, Download
 } from 'lucide-react'
 import DashboardShell from '../DashboardShell'
 import DashboardSidebar from '../DashboardSidebar'
+import YearlyEventsReportModal from '@/components/YearlyEventsReportModal'
 import { toLocalDatetimeInputValue, formatDateDisplay, formatTimeDisplay } from '@/utils/dateTimeUtils'
 import { triggerRoleNotification, triggerNotification } from '@/utils/notifications'
 import { matchesLebaneseSearch } from '@/utils/arabicSearch'
@@ -163,6 +164,7 @@ export default function EventsManagement({
     const [activeTab, setActiveTab] = useState<'hierarchy' | 'roster' | 'treasury' | 'documents'>('hierarchy')
 
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+    const [isYearlyReportOpen, setIsYearlyReportOpen] = useState(false)
     const [loading, setLoading] = useState(false)
     const [openingEventId, setOpeningEventId] = useState<string | null>(null)
     const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
@@ -719,6 +721,15 @@ export default function EventsManagement({
                         </div>
 
                         <button
+                            onClick={() => setIsYearlyReportOpen(true)}
+                            className="bg-white hover:bg-slate-50 active:scale-95 text-teal-800 font-bold px-2.5 py-1.5 rounded-xl text-xs border border-teal-200 transition-all flex items-center gap-1 shadow-2xs"
+                            title="Export Yearly Events Report (PDF / Word)"
+                        >
+                            <Download className="h-3.5 w-3.5 text-teal-700" />
+                            <span>Export Yearly</span>
+                        </button>
+
+                        <button
                             onClick={() => { resetForm(); setIsCreateModalOpen(true) }}
                             className="bg-teal-800 hover:bg-teal-700 active:scale-95 text-white font-bold px-3 py-1.5 rounded-xl text-xs transition-all shadow-2xs flex items-center gap-1"
                         >
@@ -751,6 +762,14 @@ export default function EventsManagement({
                     >
                         <Smartphone className="h-3.5 w-3.5 text-amber-700" />
                         <span>Sync</span>
+                    </button>
+
+                    <button
+                        onClick={() => setIsYearlyReportOpen(true)}
+                        className="bg-white active:bg-slate-50 text-teal-800 font-bold px-2.5 py-2 min-h-[38px] rounded-xl text-xs border border-teal-200 transition-all flex items-center gap-1 shadow-2xs active:scale-95 shrink-0 cursor-pointer"
+                    >
+                        <Download className="h-3.5 w-3.5 text-teal-700" />
+                        <span>Yearly</span>
                     </button>
 
                     <button
@@ -1585,6 +1604,12 @@ export default function EventsManagement({
                     </div>
                 </div>
             )}
+            <YearlyEventsReportModal
+                isOpen={isYearlyReportOpen}
+                onClose={() => setIsYearlyReportOpen(false)}
+                events={events}
+                groupName={groupName}
+            />
         </DashboardShell>
     )
 }

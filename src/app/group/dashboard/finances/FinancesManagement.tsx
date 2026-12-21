@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import DashboardShell from '../DashboardShell'
 import { triggerNotification, triggerRoleNotification } from '@/utils/notifications'
+import YearlyFinancialReportModal from '@/components/YearlyFinancialReportModal'
 
 interface Member {
     id: string
@@ -152,6 +153,7 @@ interface TreasuryTransaction {
     payment_method?: string
     status?: string
     receipt_url?: string
+    is_deleted?: boolean
     troops?: { id: string; name: string }
     profiles?: { id: string; full_name: string }
 }
@@ -456,7 +458,16 @@ export default function FinancesManagement({
                 .filter((d) => d.troop_id === t.id && d.status === 'pending')
                 .reduce((sum, d) => sum + Number(d.amount || 0), 0)
 
-            const availableBalance = confirmedHandovers - approvedDisbursements
+            const troopTxBalanceUSD = transactions
+                .filter((tx) => tx.scope === 'troop' && tx.troop_id === t.id && (tx.currency || 'USD') === 'USD' && !tx.is_deleted)
+                .reduce((sum, tx) => sum + (getTxType(tx) === 'income' ? Number(tx.amount || 0) : -Number(tx.amount || 0)), 0)
+
+            const troopTxBalanceLBP = transactions
+                .filter((tx) => tx.scope === 'troop' && tx.troop_id === t.id && tx.currency === 'LBP' && !tx.is_deleted)
+                .reduce((sum, tx) => sum + (getTxType(tx) === 'income' ? Number(tx.amount || 0) : -Number(tx.amount || 0)), 0)
+
+            const availableBalance = confirmedHandovers - approvedDisbursements + troopTxBalanceUSD
+            const availableBalanceLBP = troopTxBalanceLBP
             const cashInTroopHand = Math.max(0, collectedFromScouts - confirmedHandovers)
 
             return {
@@ -467,6 +478,7 @@ export default function FinancesManagement({
                 approvedDisbursements,
                 pendingDisbursements,
                 availableBalance,
+                availableBalanceLBP,
                 cashInTroopHand,
             }
         })
@@ -479,11 +491,14 @@ export default function FinancesManagement({
 
     // ── Compute Central Group Treasury Balance (Group Treasurer Only) ──────
     const centralTreasury = useMemo(() => {
-        const totalIncome = transactions
+        const groupUsdTxs = transactions.filter(
+            (t) => (t.scope || 'group') === 'group' && (t.currency || 'USD') === 'USD' && !t.is_deleted
+        )
+        const totalIncome = groupUsdTxs
             .filter((t) => getTxType(t) === 'income')
             .reduce((sum, t) => sum + Number(t.amount || 0), 0)
 
-        const totalExpense = transactions
+        const totalExpense = groupUsdTxs
             .filter((t) => getTxType(t) === 'expense')
             .reduce((sum, t) => sum + Number(t.amount || 0), 0)
 
@@ -1174,6 +1189,7 @@ export default function FinancesManagement({
 
     // ── MODAL: Request Troop Disbursement ──────────────────────────────────
     const [isDisbursementModalOpen, setIsDisbursementModalOpen] = useState(false)
+    const [isYearlyReportOpen, setIsYearlyReportOpen] = useState(false)
     const [disbursementAmount, setDisbursementAmount] = useState('')
     const [disbursementPurpose, setDisbursementPurpose] = useState('')
     const [isSubmittingDisbursement, setIsSubmittingDisbursement] = useState(false)
@@ -1598,8 +1614,18 @@ export default function FinancesManagement({
                         </h1>
                     </div>
 
-                    {/* Year Navigator (Back / Forward) */}
-                    <div className="flex items-center gap-1 bg-slate-100 p-0.5 sm:p-1 rounded-xl border border-slate-200 shrink-0">
+                    {/* Year Navigator (Back / Forward) & Export Yearly */}
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            onClick={() => setIsYearlyReportOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 transition-all shadow-2xs"
+                            title="Export Yearly Financial Report (PDF / Word)"
+                        >
+                            <Download className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Export Yearly</span>
+                            <span className="sm:hidden">Yearly</span>
+                        </button>
+                        <div className="flex items-center gap-1 bg-slate-100 p-0.5 sm:p-1 rounded-xl border border-slate-200">
                         <button
                             onClick={() => setSelectedYearNum((prev) => prev - 1)}
                             className="p-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition-all shadow-2xs"
@@ -1620,6 +1646,7 @@ export default function FinancesManagement({
                         >
                             <ChevronRight className="h-3.5 w-3.5" />
                         </button>
+                        </div>
                     </div>
                 </div>
 
@@ -2257,9 +2284,16 @@ export default function FinancesManagement({
                                                 </h4>
                                                 <p className="text-[10px] text-slate-400">Virtual Troop Account</p>
                                             </div>
-                                            <span className="bg-teal-50 text-teal-800 text-xs font-black px-2 py-0.5 rounded-lg border border-teal-200">
-                                                ${tv.availableBalance}
-                                            </span>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="bg-teal-50 text-teal-800 text-xs font-black px-2 py-0.5 rounded-lg border border-teal-200">
+                                                    ${tv.availableBalance}
+                                                </span>
+                                                {tv.availableBalanceLBP !== 0 && (
+                                                    <span className="bg-amber-50 text-amber-800 text-[11px] font-black px-2 py-0.5 rounded-lg border border-amber-200">
+                                                        {tv.availableBalanceLBP.toLocaleString()} LBP
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
 
                                         <div className="space-y-1.5 text-xs">
@@ -4481,6 +4515,13 @@ export default function FinancesManagement({
           }
         `}</style>
             </div>
+            <YearlyFinancialReportModal
+                isOpen={isYearlyReportOpen}
+                onClose={() => setIsYearlyReportOpen(false)}
+                transactions={transactions}
+                initialYear={selectedYearNum}
+                groupName={groupName}
+            />
         </DashboardShell>
     )
 }
