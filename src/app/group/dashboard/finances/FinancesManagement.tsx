@@ -504,6 +504,14 @@ export default function FinancesManagement({
 
         const netGroupVault = totalIncome - totalExpense
 
+        const groupLbpTxs = transactions.filter(
+            (t) => (t.scope || 'group') === 'group' && t.currency === 'LBP' && !t.is_deleted
+        )
+        const netGroupVaultLBP = groupLbpTxs.reduce(
+            (sum, t) => sum + (getTxType(t) === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0)),
+            0
+        )
+
         const totalAnnualDuesCollected = fees
             .filter((f) => f.scout_year.includes(String(selectedYearNum)))
             .reduce((sum, f) => sum + Number(f.paid_amount || 0), 0)
@@ -516,6 +524,7 @@ export default function FinancesManagement({
 
         return {
             netGroupVault,
+            netGroupVaultLBP,
             totalIncome,
             totalExpense,
             totalAnnualDuesCollected,
@@ -1338,6 +1347,7 @@ export default function FinancesManagement({
     const [isAnnualPaymentModalOpen, setIsAnnualPaymentModalOpen] = useState(false)
     const [selectedFeeForAnnual, setSelectedFeeForAnnual] = useState<MembershipFee | null>(null)
     const [annualPayAmount, setAnnualPayAmount] = useState('')
+    const [annualPayCurrency, setAnnualPayCurrency] = useState<'USD' | 'LBP'>('USD')
     const [annualPayMethod, setAnnualPayMethod] = useState('cash')
     const [annualPayReceiptNo, setAnnualPayReceiptNo] = useState('')
     const [isProcessingAnnualPay, setIsProcessingAnnualPay] = useState(false)
@@ -1355,7 +1365,7 @@ export default function FinancesManagement({
                 .insert({
                     membership_fee_id: selectedFeeForAnnual.id,
                     amount: amt,
-                    currency: 'USD',
+                    currency: annualPayCurrency,
                     payment_method: annualPayMethod,
                     received_by: userProfileId,
                     receipt_number: annualPayReceiptNo.trim() || null,
@@ -1395,7 +1405,7 @@ export default function FinancesManagement({
                     type: 'income',
                     category: 'membership_dues',
                     amount: amt,
-                    currency: 'USD',
+                    currency: annualPayCurrency,
                     payment_method: 'cash',
                     status: 'approved',
                     description: `Annual Cotisation: ${scoutName} (${selectedFeeForAnnual.scout_year})`,
@@ -1511,6 +1521,7 @@ export default function FinancesManagement({
     const [txCategory, setTxCategory] = useState('donation')
     const [customTxCategory, setCustomTxCategory] = useState('')
     const [txAmount, setTxAmount] = useState('')
+    const [txCurrency, setTxCurrency] = useState<'USD' | 'LBP'>('USD')
     const [txDescription, setTxDescription] = useState('Donation from supporter / parent')
     const [isProcessingTx, setIsProcessingTx] = useState(false)
 
@@ -1561,7 +1572,7 @@ export default function FinancesManagement({
                     type: txType,
                     category: effectiveCat,
                     amount: amt,
-                    currency: 'USD',
+                    currency: txCurrency,
                     payment_method: 'cash',
                     status: 'approved',
                     description: txDescription.trim(),
@@ -1575,9 +1586,11 @@ export default function FinancesManagement({
                 setTransactions((prev) => [newTx, ...prev])
                 setIsTxModalOpen(false)
                 setTxAmount('')
+                setTxCurrency('USD')
                 setTxDescription('')
                 setCustomTxCategory('')
-                showStatus(`${txType === 'income' ? 'Income' : 'Expense'} of $${amt} recorded!`, 'success')
+                const amtDisplay = txCurrency === 'LBP' ? `${amt.toLocaleString()} LBP` : `$${amt}`
+                showStatus(`${txType === 'income' ? 'Income' : 'Expense'} of ${amtDisplay} recorded!`, 'success')
             }
         } catch (err: any) {
             showStatus(`Error: ${err.message}`, 'error')
@@ -1661,8 +1674,13 @@ export default function FinancesManagement({
                                     <Wallet className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                                 </div>
                             </div>
-                            <div className="flex items-baseline gap-1">
+                            <div className="flex items-baseline gap-1.5 flex-wrap">
                                 <span className="text-base sm:text-xl font-black text-slate-900">${centralTreasury.netGroupVault.toLocaleString()}</span>
+                                {centralTreasury.netGroupVaultLBP !== 0 && (
+                                    <span className="text-[10px] sm:text-xs font-black text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                        {centralTreasury.netGroupVaultLBP.toLocaleString()} LBP
+                                    </span>
+                                )}
                                 <span className="text-[9px] font-bold text-slate-400">Total</span>
                             </div>
                             <div className="text-[9px] sm:text-[10px] text-slate-500 pt-0.5 border-t border-slate-100 flex justify-between">
@@ -3360,7 +3378,7 @@ export default function FinancesManagement({
                                                         </span>
                                                     </div>
                                                     <div className={`font-mono font-black text-sm ${isIncome ? 'text-emerald-700' : 'text-rose-600'}`}>
-                                                        {isIncome ? '+' : '-'}${Number(tx.amount).toLocaleString()}
+                                                        {isIncome ? '+' : '-'}{tx.currency === 'LBP' ? `${Number(tx.amount).toLocaleString()} LBP` : `$${Number(tx.amount).toLocaleString()}`}
                                                     </div>
                                                 </div>
 
@@ -3428,7 +3446,7 @@ export default function FinancesManagement({
                                                             <td className="px-4 py-3 text-slate-900 font-medium">{tx.description}</td>
                                                             <td className="px-4 py-3 text-slate-500">{getLeaderName(getTxRecorder(tx)) || 'Leader'}</td>
                                                             <td className={`px-4 py-3 text-right font-black text-sm ${isIncome ? 'text-emerald-700' : 'text-rose-600'}`}>
-                                                                {isIncome ? '+' : '-'}${Number(tx.amount).toLocaleString()}
+                                                                {isIncome ? '+' : '-'}{tx.currency === 'LBP' ? `${Number(tx.amount).toLocaleString()} LBP` : `$${Number(tx.amount).toLocaleString()}`}
                                                             </td>
                                                         </tr>
                                                     )
@@ -3757,18 +3775,34 @@ export default function FinancesManagement({
                             </div>
 
                             <form onSubmit={handleRecordAnnualPayment} className="space-y-4 text-xs">
-                                <div>
-                                    <label className="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">
-                                        Amount ($)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        required
-                                        min="1"
-                                        value={annualPayAmount}
-                                        onChange={(e) => setAnnualPayAmount(e.target.value)}
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
-                                    />
+                                <div className="grid grid-cols-3 gap-2">
+                                    <div className="col-span-2">
+                                        <label className="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">
+                                            Amount
+                                        </label>
+                                        <input
+                                            type="number"
+                                            required
+                                            min="1"
+                                            step="any"
+                                            value={annualPayAmount}
+                                            onChange={(e) => setAnnualPayAmount(e.target.value)}
+                                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">
+                                            Currency
+                                        </label>
+                                        <select
+                                            value={annualPayCurrency}
+                                            onChange={(e) => setAnnualPayCurrency(e.target.value as 'USD' | 'LBP')}
+                                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
+                                        >
+                                            <option value="USD">USD</option>
+                                            <option value="LBP">LBP</option>
+                                        </select>
+                                    </div>
                                 </div>
 
                                 <div>
@@ -3959,21 +3993,36 @@ export default function FinancesManagement({
                                     </div>
                                 )}
 
-                                {/* Amount */}
-                                <div>
-                                    <label className="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">
-                                        Amount ($ USD)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        required
-                                        min="0.01"
-                                        step="any"
-                                        value={txAmount}
-                                        onChange={(e) => setTxAmount(e.target.value)}
-                                        placeholder="e.g. 50"
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
-                                    />
+                                {/* Amount & Currency */}
+                                <div className="grid grid-cols-3 gap-2">
+                                    <div className="col-span-2">
+                                        <label className="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">
+                                            Amount
+                                        </label>
+                                        <input
+                                            type="number"
+                                            required
+                                            min="0.01"
+                                            step="any"
+                                            value={txAmount}
+                                            onChange={(e) => setTxAmount(e.target.value)}
+                                            placeholder="e.g. 50"
+                                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block font-bold text-slate-700 uppercase tracking-wider text-[10px] mb-1">
+                                            Currency
+                                        </label>
+                                        <select
+                                            value={txCurrency}
+                                            onChange={(e) => setTxCurrency(e.target.value as 'USD' | 'LBP')}
+                                            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
+                                        >
+                                            <option value="USD">USD</option>
+                                            <option value="LBP">LBP</option>
+                                        </select>
+                                    </div>
                                 </div>
 
                                 {/* Description (Auto-populated based on category, fully editable) */}
